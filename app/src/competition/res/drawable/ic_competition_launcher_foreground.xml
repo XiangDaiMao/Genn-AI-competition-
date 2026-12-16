@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  挑战杯竞赛版启动图标前景：盾牌（隐私保护）+ 四角星（智能体）。
+  自适应图标画布 108dp，主体位于中央 66dp 安全区内；同时用作单色层（主题图标）。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 盾牌外轮廓 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M54,25.5 L77,34.5 V55.5 C77,69.5 67.2,79.2 54,84.5 C40.8,79.2 31,69.5 31,55.5 V34.5 Z" />
+    <!-- 端云节点连线：左下（端）— 中心 — 右上（云） -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeAlpha="0.75"
+        android:strokeLineCap="round"
+        android:pathData="M42,64 L54,55 L66,46" />
+    <!-- 中心四角星 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,40.5 L57.2,51.8 L68.5,55 L57.2,58.2 L54,69.5 L50.8,58.2 L39.5,55 L50.8,51.8 Z" />
+    <!-- 端侧节点 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42,64 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+    <!-- 云端节点 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M66,46 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+</vector>

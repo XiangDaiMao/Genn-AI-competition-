@@ -1,0 +1,157 @@
+name: iOS IPA Build
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & Package IPA
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+
+      - name: Check Xcode version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+
+      - name: Build XCFrameworks and offline dependencies
+        run: |
+          sh ios/scripts/build-llama.sh
+          sh ios/scripts/prepare-offline-speech.sh
+          sh ios/scripts/prepare-litert.sh
+
+      - name: Verify XCFrameworks exist
+        run: |
+          ls -la ios/Frameworks/ || (echo "Frameworks dir missing!" && exit 1)
+          for f in ios/Frameworks/*.xcframework; do
+            echo "--- $f ---"
+            ls "$f" | head -5
+          done
+
+      - name: Regenerate Xcode project (XcodeGen)
+        run: |
+          if command -v xcodegen &> /dev/null; then
+            cd ios && xcodegen generate
+          elif [ -f ios/project.yml ]; then
+            brew install xcodegen 2>/dev/null || true
+            cd ios && xcodegen generate || echo "xcodegen not available, using existing project"
+          fi
+
+      - name: Run verify.sh (logic tests)
+        run: |
+          sh ios/scripts/verify.sh 2>&1 | tee verify.log || echo "verify.sh had issues (non-fatal)"
+
+      - name: Run add_sources.py check
+        run: python3 ios/scripts/add_sources.py --check 2>&1 | tee sources-check.log || true
+
+      - name: Build iOS Simulator
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild \
+            -project LumaLocal.xcodeproj \
+            -scheme LumaLocal \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            build 2>&1 | tee ../simulator-build.log
+          echo "Simulator build exit code: ${PIPESTATUS[0]}"
+
+      - name: Build iPhoneOS (device arch, unsigned)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild \
+            -project LumaLocal.xcodeproj \
+            -scheme LumaLocal \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            build 2>&1 | tee ../iphoneos-build.log
+          if [ ${PIPESTATUS[0]} -ne 0 ]; then
+            echo "iPhoneOS build FAILED"
+            exit 1
+          fi
+          echo "iPhoneOS build SUCCEEDED"
+
+      - name: Find built .app
+        run: |
+          cd ios
+          APP_PATH=$(find "$PWD/build/DerivedData/Build/Products" -maxdepth 2 -type d -name "LumaLocal.app" -path "*/Debug-iphoneos/LumaLocal.app" -print -quit)
+          echo "APP_PATH=$APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Could not find built .app"
+            find build/DerivedData -name "*.app" -type d 2>/dev/null
+            exit 1
+          fi
+          echo "APP_PATH=$APP_PATH" >> $GITHUB_ENV
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="${{ env.APP_PATH }}"
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          IPA_NAME="Genn-AI-unsigned-${{ github.run_number }}.ipa"
+          zip -r "$IPA_NAME" Payload
+          IPA_SHA256=$(shasum -a 256 "$IPA_NAME" | awk '{print $1}')
+          echo "IPA: $IPA_NAME ($(du -h "$IPA_NAME" | cut -f1)) SHA256=$IPA_SHA256"
+          echo "IPA_SHA256=$IPA_SHA256" >> $GITHUB_ENV
+
+      - name: Verify IPA structure
+        run: |
+          IPA_NAME="Genn-AI-unsigned-${{ github.run_number }}.ipa"
+          unzip -t "$IPA_NAME" && echo "ZIP OK" || exit 1
+          unzip -l "$IPA_NAME" | grep "Payload/LumaLocal.app/Info.plist" || { echo "ERROR: No Info.plist!"; exit 1; }
+          echo "IPA structure verified"
+
+      - name: Check embedded frameworks
+        run: |
+          APP_PATH="${{ env.APP_PATH }}"
+          echo "=== Frameworks in app ==="
+          ls -la "$APP_PATH/Frameworks/" 2>/dev/null || echo "(empty Frameworks dir)"
+          echo "=== Plugins (extensions) ==="
+          ls -la "$APP_PATH/PlugIns/" 2>/dev/null || echo "(empty PlugIns dir)"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: "Genn-AI-unsigned-${{ github.run_number }}.ipa"
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs
+          path: |
+            simulator-build.log
+            iphoneos-build.log
+            verify.log
+            sources-check.log
+            ios/DerivedData/**/*.xcactivitylog
+          if-no-files-found: ignore
+          retention-days: 14

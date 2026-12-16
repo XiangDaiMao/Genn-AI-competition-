@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSCameraUsageDescription</key>
+    <string>用于扫描世界观、角色配置及跨设备聊天记录迁移二维码。</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>用于在同一 Wi-Fi 局域网内扫码迁移聊天记录到另一台设备。</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>用于将你录制的语音在 iPhone 本机识别成文字，供 AI 角色回复。</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.luma.local.chat</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>genn-ai</string>
+            </array>
+        </dict>
+    </array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>com.luma.local.role-scheduled-send</string>
+    </array>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+        <string>voip</string>
+        <string>fetch</string>
+    </array>
+</dict>
+</plist>

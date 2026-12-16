@@ -1,0 +1,36 @@
+name: AI Commit Attribution
+
+on:
+  push:
+    branches:
+      - main
+      - ios/native-port
+      - harmonyos/port-luma
+  pull_request:
+    branches:
+      - main
+      - ios/native-port
+      - harmonyos/port-luma
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-commit-attribution:
+    name: AI commit attribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check model attribution and Beijing time
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: python3 .github/scripts/check_ai_commit_attribution.py

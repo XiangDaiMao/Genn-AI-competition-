@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 挑战杯竞赛版覆盖文案（英文）。 -->
+<resources>
+    <string name="app_name">Genn AI</string>
+    <string name="nav_roles">Agents</string>
+</resources>

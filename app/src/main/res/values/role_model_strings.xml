@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="role_model_title">角色模型 · 快速选择</string>
+    <string name="role_model_immediate">切换立即保存并生效，不会保存其他未完成的角色设定。</string>
+    <string name="role_model_draft">新角色的模型选择随「保存角色」一起保存。</string>
+    <string name="role_model_global">跟随全局</string>
+    <string name="role_model_local">已导入本地模型</string>
+    <string name="role_model_cloud">服务商模型</string>
+    <string name="role_model_source">模型来源</string>
+    <string name="role_model_provider">服务商</string>
+    <string name="role_model_model">模型</string>
+    <string name="role_model_custom">自定义模型 ID / 接入点</string>
+    <string name="role_model_choose_model">请选择模型或填写自定义 ID</string>
+    <string name="role_model_model_hint">使用服务商的模型 ID 或 ep- 接入点；不会借用其他服务商的密钥。</string>
+    <string name="role_model_apply">使用此模型</string>
+    <string name="role_model_cloud_status">云端 · %1$s · %2$s</string>
+    <string name="role_model_local_status">本地 · %1$s</string>
+    <string name="role_model_local_missing">本地模型不可用，请选择已导入的模型。</string>
+    <string name="role_model_no_local">尚未导入本地模型，可跟随全局或在本页配置云端模型。</string>
+    <string name="role_model_unconfigured">云端待配置 · 请检查本页的模型、API 密钥与服务地址；不会回落到其他服务商。</string>
+    <string name="role_model_plan_restriction">兼容配置不代表套餐授权，请按服务商允许的工具与用途使用</string>
+    <string name="role_model_profile_title">本页配置服务商</string>
+    <string name="role_model_profile_hint">密钥与地址保存到此服务商的共享配置，不切换全局服务商、不启用全局云端；若它正是全局服务商，则同步其密钥与地址。</string>
+    <string name="role_model_api_key">API 密钥</string>
+    <string name="role_model_key_saved">已有密钥；留空保留，填写可替换</string>
+    <string name="role_model_key_empty">首次填写此服务商的 API 密钥</string>
+    <string name="role_model_key_hint">密钥不会显示或随角色导出；自定义本地服务可不填。</string>
+    <string name="role_model_base_url">API 服务地址</string>
+    <string name="role_model_url_invalid">请填写有效的 http / https API 根地址。</string>
+    <string name="role_model_save_profile">保存服务商配置</string>
+    <string name="role_model_saved">角色模型已保存并生效。</string>
+    <string name="role_model_profile_saved">服务商配置已保存。</string>
+    <string name="role_model_save_failed">保存失败，请重试。</string>
+    <string name="role_model_avatar_unconfigured">读取头像需要当前角色使用已配置且允许普通 App 调用的云端模型；可在本页完成配置。</string>
+    <string name="role_model_provider_openai">OpenAI</string>
+    <string name="role_model_provider_deepseek">DeepSeek</string>
+    <string name="role_model_provider_zhipu">智谱 GLM</string>
+    <string name="role_model_provider_moonshot">Kimi</string>
+    <string name="role_model_provider_qwen">通义千问</string>
+    <string name="role_model_provider_doubao">豆包 · 普通方舟 API</string>
+    <string name="role_model_provider_agent_plan">火山 Agent Plan</string>
+    <string name="role_model_provider_coding_plan">火山 Coding Plan</string>
+    <string name="role_model_provider_anthropic">Anthropic Claude</string>
+    <string name="role_model_provider_ernie">文心一言 · 千帆 v2</string>
+    <string name="role_model_provider_spark">讯飞星火</string>
+    <string name="role_model_provider_custom">自定义兼容 API</string>
+</resources>

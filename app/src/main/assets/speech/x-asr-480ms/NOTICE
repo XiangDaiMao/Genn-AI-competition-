@@ -1,0 +1,10 @@
+X-ASR-zh-en by Gilgamesh-J
+https://huggingface.co/GilgameshWind/X-ASR-zh-en
+Apache License 2.0. Uses the upstream INT8 ONNX export without weight changes.
+
+Sherpa-ONNX 2.0.1 by the Next-gen Kaldi team
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.1
+Apache License 2.0.
+
+Model source: https://www.modelscope.cn/models/adaada88/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8
+Archive SHA-256: fa5f63d618e5a01526e275a358bb7772e403f84808a4769fba52cffd8160bf74

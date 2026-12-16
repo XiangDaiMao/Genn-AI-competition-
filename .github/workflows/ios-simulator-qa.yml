@@ -1,0 +1,64 @@
+name: iOS Simulator Compilation QA (No IPA)
+
+on:
+  push:
+    branches:
+      - fix/ios-android-memory-json-roundtrip-20261118
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-only-audit
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Compile iOS Simulator only (no device archive / IPA)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+      - name: Prepare native dependencies
+        run: |
+          sh ios/scripts/build-llama.sh
+          sh ios/scripts/prepare-offline-speech.sh
+          sh ios/scripts/prepare-litert.sh
+      - name: Regenerate Xcode project with all Swift sources
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          cd ios
+          xcodegen generate
+      - name: Compile for iPhone Simulator (no IPA)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild \
+            -project LumaLocal.xcodeproj \
+            -scheme LumaLocal \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee ../ios-simulator-qa.log
+      - name: Upload simulator build log only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-qa-log
+          path: ios-simulator-qa.log
+          if-no-files-found: ignore
+          retention-days: 3

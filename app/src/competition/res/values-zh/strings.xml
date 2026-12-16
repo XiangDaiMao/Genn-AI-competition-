@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 挑战杯竞赛版覆盖文案（默认 / 简体中文）。 -->
+<resources>
+    <string name="app_name">Genn AI 竞赛版</string>
+    <!-- 原「角色」在竞赛版中承载智能体人设（学习 / 编程 / 文档分析 / 科研辅助）。 -->
+    <string name="nav_roles">智能体</string>
+</resources>

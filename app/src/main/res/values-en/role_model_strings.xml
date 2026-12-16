@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="role_model_title">Role model · Quick selection</string>
+    <string name="role_model_immediate">Model changes save immediately without saving unfinished role details.</string>
+    <string name="role_model_draft">For a new role, the model choice is saved with Save role.</string>
+    <string name="role_model_global">Follow global</string>
+    <string name="role_model_local">Imported local models</string>
+    <string name="role_model_cloud">Provider models</string>
+    <string name="role_model_source">Model source</string>
+    <string name="role_model_provider">Provider</string>
+    <string name="role_model_model">Model</string>
+    <string name="role_model_custom">Custom model ID / endpoint</string>
+    <string name="role_model_choose_model">Choose a model or enter a custom ID</string>
+    <string name="role_model_model_hint">Use the provider model ID or ep- endpoint. Credentials from other providers are never reused.</string>
+    <string name="role_model_apply">Use this model</string>
+    <string name="role_model_cloud_status">Cloud · %1$s · %2$s</string>
+    <string name="role_model_local_status">Local · %1$s</string>
+    <string name="role_model_local_missing">Local model unavailable. Choose an imported model.</string>
+    <string name="role_model_no_local">No local models imported. Follow global settings or configure a cloud model here.</string>
+    <string name="role_model_unconfigured">Cloud not configured. Check the model, API key and URL here. Other providers are never used as a fallback.</string>
+    <string name="role_model_plan_restriction">Compatible configuration does not grant plan authorization. Use only the tools and purposes permitted by your provider.</string>
+    <string name="role_model_profile_title">Configure this provider here</string>
+    <string name="role_model_profile_hint">Save the key and URL to this shared provider profile without switching the global provider or enabling global cloud access. If this is the active provider, its key and URL are synchronized.</string>
+    <string name="role_model_api_key">API key</string>
+    <string name="role_model_key_saved">Key saved; leave blank to keep it, or enter a replacement</string>
+    <string name="role_model_key_empty">Enter this provider API key for the first time</string>
+    <string name="role_model_key_hint">Keys are never displayed or exported with roles. Custom local services may not require a key.</string>
+    <string name="role_model_base_url">API base URL</string>
+    <string name="role_model_url_invalid">Enter a valid http / https API base URL.</string>
+    <string name="role_model_save_profile">Save provider profile</string>
+    <string name="role_model_saved">Role model saved and applied.</string>
+    <string name="role_model_profile_saved">Provider profile saved.</string>
+    <string name="role_model_save_failed">Could not save. Please try again.</string>
+    <string name="role_model_avatar_unconfigured">Reading avatars requires a configured cloud model permitted for app use for this role. Configure it on this page.</string>
+    <string name="role_model_provider_openai">OpenAI</string>
+    <string name="role_model_provider_deepseek">DeepSeek</string>
+    <string name="role_model_provider_zhipu">Zhipu GLM</string>
+    <string name="role_model_provider_moonshot">Kimi</string>
+    <string name="role_model_provider_qwen">Qwen</string>
+    <string name="role_model_provider_doubao">Doubao · Standard Ark API</string>
+    <string name="role_model_provider_agent_plan">Ark Agent Plan</string>
+    <string name="role_model_provider_coding_plan">Ark Coding Plan</string>
+    <string name="role_model_provider_anthropic">Anthropic Claude</string>
+    <string name="role_model_provider_ernie">ERNIE · Qianfan v2</string>
+    <string name="role_model_provider_spark">iFlytek Spark</string>
+    <string name="role_model_provider_custom">Custom compatible API</string>
+</resources>

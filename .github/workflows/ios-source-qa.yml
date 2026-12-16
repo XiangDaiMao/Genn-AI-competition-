@@ -1,0 +1,43 @@
+name: iOS Swift Syntax & Logic QA (No IPA)
+
+on:
+  push:
+    branches:
+      - fix/ios-android-memory-json-roundtrip-20261118
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pure-logic:
+    name: Swift parse, privacy checks and pure logic (no IPA)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Report Swift version
+        run: swiftc --version
+      - name: Parse all iOS source and tests (syntax only, no IPA)
+        run: |
+          find ios/LumaLocal ios/AppTests ios/Tests -type f -name '*.swift' -print0 \
+            | xargs -0 swiftc -frontend -parse -swift-version 6
+      - name: Check iOS privacy and CallKit metadata
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          info = plistlib.loads(Path('ios/LumaLocal/Info.plist').read_bytes())
+          modes = set(info.get('UIBackgroundModes', []))
+          assert {'audio', 'voip'}.issubset(modes), f'missing CallKit modes: {modes}'
+          assert info.get('NSCameraUsageDescription')
+          assert info.get('NSSpeechRecognitionUsageDescription')
+          manifest = plistlib.loads(Path('ios/LumaLocal/PrivacyInfo.xcprivacy').read_bytes())
+          api = manifest.get('NSPrivacyAccessedAPITypes', [])
+          assert any(entry.get('NSPrivacyAccessedAPIType') == 'NSPrivacyAccessedAPICategoryUserDefaults' for entry in api)
+          print('iOS privacy and CallKit metadata valid')
+          PY
+      - name: Verify portable iOS logic and data formats
+        run: sh ios/scripts/verify.sh
