@@ -55,9 +55,16 @@ enum PersonaPresets {
         )
     ]
 
+    /// 实际参与播种的种子：标准版即全部 `seeds`；竞赛版剔除陪伴向的两条
+    /// （「沉浸式角色扮演」「温柔陪伴」），但 `seeds` 里的定义本身保留。
+    static var seededSeeds: [Seed] {
+        guard !Edition.companionPresetsEnabled else { return seeds }
+        return seeds.filter { $0.id != "companion" && $0.id != "mentor" }
+    }
+
     /// 可持久化的内置预设（`ChatStore` 播种 / `restoreDefaultPresets()` 共用）。
     static var builtins: [PromptPreset] {
-        seeds.map { PromptPreset(id: $0.presetID, title: $0.title, content: $0.content, isBuiltin: true) }
+        seededSeeds.map { PromptPreset(id: $0.presetID, title: $0.title, content: $0.content, isBuiltin: true) }
     }
 
     /// 内置预设在 UI/测试里的稳定标识（`persona-preset-<id>`，保留旧 accessibility id 格式）。

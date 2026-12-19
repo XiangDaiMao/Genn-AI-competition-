@@ -10,8 +10,13 @@ trap 'rm -rf "$build_dir"' EXIT
 xcrun swiftc -swift-version 6 -parse-as-library \
     -o "$build_dir/logic-tests" \
     "$ios_dir/LumaLocal/L10n.swift" \
+    "$ios_dir/LumaLocal/Edition.swift" \
     "$ios_dir/LumaLocal/CloudChat.swift" \
     "$ios_dir/LumaLocal/ChatModels.swift" \
+    "$ios_dir/LumaLocal/EdgeCloudRouting.swift" \
+    "$ios_dir/LumaLocal/ExperimentMetrics.swift" \
+    "$ios_dir/LumaLocal/AgentSystem.swift" \
+    "$ios_dir/LumaLocal/LocalLoadGuard.swift" \
     "$ios_dir/LumaLocal/LocalTokenUsage.swift" \
     "$ios_dir/LumaLocal/StoryWorldRelations.swift" \
     "$ios_dir/LumaLocal/ChatInteractiveFeatures.swift" \

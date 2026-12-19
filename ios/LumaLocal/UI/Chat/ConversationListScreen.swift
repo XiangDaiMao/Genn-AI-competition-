@@ -38,7 +38,9 @@ struct ConversationListScreen: View {
             }
             .listRowBackground(Color.clear)
 
-            if groups.isEmpty, query.isEmpty, store.visiblePersonas.count >= GroupChatPolicy.minimumMembers {
+            // 竞赛版隐藏多角色群聊入口（Edition.groupChatEnabled），群聊页面与数据保留。
+            if Edition.groupChatEnabled, groups.isEmpty, query.isEmpty,
+               store.visiblePersonas.count >= GroupChatPolicy.minimumMembers {
                 Section(l10n.t("多角色群聊")) {
                     Button {
                         showingCreateGroup = true
@@ -100,7 +102,7 @@ struct ConversationListScreen: View {
             settledQuery = query
         }
         .toolbar {
-            if !hideDivination {
+            if !hideDivination && Edition.divinationEnabled {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
                         DivinationScreen()
@@ -111,7 +113,7 @@ struct ConversationListScreen: View {
                 }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if store.visiblePersonas.count >= GroupChatPolicy.minimumMembers {
+                if Edition.groupChatEnabled && store.visiblePersonas.count >= GroupChatPolicy.minimumMembers {
                     Button {
                         showingCreateGroup = true
                     } label: {
@@ -128,12 +130,14 @@ struct ConversationListScreen: View {
                             }
                         }
                     }
-                    Divider()
-                    Button(l10n.t("新建群聊"), systemImage: "person.3") {
-                        showingCreateGroup = true
+                    if Edition.groupChatEnabled {
+                        Divider()
+                        Button(l10n.t("新建群聊"), systemImage: "person.3") {
+                            showingCreateGroup = true
+                        }
+                        .disabled(store.visiblePersonas.count < GroupChatPolicy.minimumMembers)
+                        .accessibilityIdentifier("new-group-conversation")
                     }
-                    .disabled(store.visiblePersonas.count < GroupChatPolicy.minimumMembers)
-                    .accessibilityIdentifier("new-group-conversation")
                     Divider()
                     Button(l10n.t("清空全部对话"), role: .destructive) {
                         confirmingClearAll = true
@@ -362,6 +366,8 @@ struct ConversationListScreen: View {
     }
 
     private var filteredGroups: [GroupConversation] {
+        // 竞赛版隐藏多角色群聊入口：已有群聊数据保留，但不在列表展示。
+        guard Edition.groupChatEnabled else { return [] }
         let filter = activePersonaFilter
         let q = settledQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return store.visibleGroupConversations.filter { group in

@@ -106,6 +106,9 @@ struct MessageBubble: View {
                         }
                     }
                     .padding(.top, message.tapback == nil ? 0 : 14)
+                if isUser, let privacy = message.localPrivacy {
+                    privacyChip(privacy)
+                }
                 if let footer {
                     Text(footer)
                         .font(.system(size: 11, weight: .medium))
@@ -239,6 +242,26 @@ struct MessageBubble: View {
         )
         .contentShape(.contextMenuPreview, bubbleShape)
         .contextMenu { actionMenu }
+    }
+
+    /// 用户消息下方的隐私标记：说明敏感信息没有出云，并区分「自动改道」与「本来就走本地」。
+    private func privacyChip(_ note: LocalPrivacyNote) -> some View {
+        let kinds = note.kinds.map { l10n.t($0.title) }
+            .joined(separator: l10n.resolved == .en ? ", " : "、")
+        let status = l10n.t(note.rerouted ? "已转本地" : "仅在本机")
+        let text = kinds.isEmpty ? status : l10n.format("%@ · %@", kinds, status)
+        return HStack(spacing: 4) {
+            Image(systemName: "lock.shield.fill")
+            Text(text)
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(Color.accentColor)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(Color.accentColor.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("message-privacy-local")
+        .accessibilityLabel(l10n.format("敏感信息：%@；本条%@", kinds.isEmpty ? l10n.t("内容") : kinds, status))
     }
 
     private func reactionBadge(_ reaction: Tapback) -> some View {

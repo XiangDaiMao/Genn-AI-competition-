@@ -236,7 +236,7 @@ enum ReplyAssistPolicy {
         var visible = messages.filter {
             $0.role == .user || ($0.isComplete != false && $0.isError != true)
         }
-        if cloud { visible = visible.filter { $0.localOnly != true } }
+        if cloud { visible = visible.filter { $0.localOnly != true && $0.localPrivacy == nil } }
         return Array(visible.suffix(maxRecentMessages))
     }
 

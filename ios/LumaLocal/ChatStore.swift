@@ -1,5 +1,11 @@
 import Foundation
 import Observation
+#if canImport(Network)
+import Network
+#endif
+#if canImport(os)
+import os
+#endif
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
@@ -61,6 +67,13 @@ final class ChatStore {
     /// 云端失败后的可恢复动作；`StoreError` 据此显示「改用本地」（对齐 Android snackbar 动作）。
     struct RecoveryAction: Equatable {
         let conversationID: Conversation.ID
+    }
+
+    /// 最近一次「检出敏感信息、自动改走本地」的提示；聊天页据此显示提示条。
+    struct PrivacyRerouteNotice: Equatable {
+        let conversationID: Conversation.ID
+        let kinds: [SensitiveInfoKind]
+        let modelName: String?
     }
 
     struct IncomingVoiceCallSession: Identifiable, Equatable {
@@ -134,6 +147,33 @@ final class ChatStore {
     private(set) var lastGeneratedMessages: [ChatMessage]?
     /// 云端请求失败后缓存一次恢复动作，供 UI 一键改用本地；任何新请求都会清掉。
     private(set) var recoveryAction: RecoveryAction?
+    /// 最近一次因敏感信息自动改走本地的提示；显示后由 UI 调用 `dismissPrivacyReroute()` 收起。
+    private(set) var privacyReroute: PrivacyRerouteNotice?
+    /// 每个会话最近一次生成的结构化路由凭证（仅内存态，不含原文/密钥/映射）。
+    private(set) var latestRouteEvidence: [Conversation.ID: RouteEvidence] = [:]
+    /// 当前检测到的网络质量（由 `NWPathMonitor` 更新；仅用于端云协同路由参考）。
+    private(set) var currentNetworkQuality: NetworkQuality = .unknown
+    /// 智能体 / 多智能体运行时的轻量状态提示（例如「正在调用 calculator」）。
+    private(set) var agentStatusText: String?
+    /// 「每次询问」隐私策略触发的待确认请求（仅内存态，不含密钥）。
+    struct PrivacyApprovalRequest: Identifiable, Equatable {
+        let id = UUID()
+        let conversationID: Conversation.ID
+        let text: String
+        let attachments: [ImageAttachment]
+        let deepThinking: Bool
+        let kinds: [SensitiveInfoKind]
+        let hasLocalFallback: Bool
+    }
+    private(set) var pendingPrivacyApproval: PrivacyApprovalRequest?
+    /// 实验指标快照（内存缓存，由 `experimentStore` 加载/刷新）。
+    private(set) var experimentRecords: [GenerationRecord] = []
+    private(set) var experimentPrices: [String: ProviderPrice] = [:]
+    /// 对照实验运行状态。
+    private(set) var runningBenchmark = false
+    private(set) var benchmarkProgress: (done: Int, total: Int)?
+    /// 上次未正常结束的本地模型加载提示（启动时仅消费一次）。
+    private(set) var lastInterruptedLoad: InterruptedLoad?
     /// 快捷回复建议只属于生成它的会话；切换会话或开始新请求时清空。
     private(set) var quickReplies: [String] = []
     private(set) var quickRepliesLoading = false
@@ -152,6 +192,11 @@ final class ChatStore {
     private let cloudChat: CloudChat
     private let localInference = LocalInference()
     private let liteRTInference = LiteRTInference()
+    private let experimentStore: ExperimentStore
+    private let loadGuard: LocalLoadGuard
+    @ObservationIgnored private var idleUnloadTask: Task<Void, Never>?
+    @ObservationIgnored private var benchmarkTask: Task<Void, Never>?
+    @ObservationIgnored private var approvedPrivacyOnce = false
     private var canWrite = true
     private var canWriteLibrary = true
     @ObservationIgnored private var generation: Task<Void, Never>?
@@ -186,6 +231,9 @@ final class ChatStore {
     @ObservationIgnored private let incomingAnswerGuard = IncomingCallAnswerGuard()
     @ObservationIgnored private var incomingRingingTimeoutTask: Task<Void, Never>?
     @ObservationIgnored private var incomingSchedulerTask: Task<Void, Never>?
+    #if canImport(Network)
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
+    #endif
 
     init(
         file: URL? = nil,
@@ -207,7 +255,10 @@ final class ChatStore {
         self.credentials = credentials
         self.identities = identities
         self.cloudChat = cloudChat
-        modelFiles = LocalModelFiles(directory: file.deletingLastPathComponent()
+        let baseDir = file.deletingLastPathComponent()
+        experimentStore = ExperimentStore(baseDirectory: baseDir)
+        loadGuard = LocalLoadGuard(baseDirectory: baseDir)
+        modelFiles = LocalModelFiles(directory: baseDir
             .appending(path: "Models", directoryHint: .isDirectory))
         downloadDirectory = file.deletingLastPathComponent().appending(path: "Downloads", directoryHint: .isDirectory)
         do {
@@ -225,6 +276,13 @@ final class ChatStore {
             data = library
             canWrite = canWriteLibrary
             if !canWrite { error = "无法读取本机的聊天资料。请先恢复资料文件。" }
+        }
+        startNetworkMonitoring()
+        if edgeCloudSettings.loadGuard {
+            lastInterruptedLoad = loadGuard.takeInterrupted()
+        }
+        Task { @MainActor [weak self] in
+            await self?.refreshExperimentRecords()
         }
     }
 
@@ -918,15 +976,22 @@ final class ChatStore {
         guard attachments.count <= 4 else { throw SiriChatFailure.unsupported }
         guard generatingFor == nil, generatingGroupFor == nil, !generatingStandalone else { throw SiriChatFailure.busy }
         guard let role = visiblePersonas.first(where: { $0.id == roleID }) else { throw SiriChatFailure.roleMissing }
-        let destination = try resolveDestination(for: role, hasImages: !attachments.isEmpty)
+        let configured = try resolveDestination(for: role, hasImages: !attachments.isEmpty)
+        let adjusted = try privacyAdjustedDestination(configured, text: trimmed, persona: role)
+        let destination = adjusted.destination
         let conversation = latestConversation(for: role)
             ?? Conversation(personaID: role.id, identityID: activeIdentityID)
         clearQuickReplies()
         recoveryAction = nil
         guard let message = startMessage(trimmed, attachments: attachments, in: conversation, destination: destination,
                                          localVoice: false, deepThinking: deepThinking, fromSiri: true,
-                                         scheduledMessageID: scheduledMessageID) else {
+                                         scheduledMessageID: scheduledMessageID,
+                                         privacyNote: adjusted.note) else {
             throw SiriChatFailure.save
+        }
+        if adjusted.rerouted, let note = adjusted.note {
+            privacyReroute = PrivacyRerouteNotice(conversationID: conversation.id, kinds: note.kinds,
+                                                  modelName: note.localModelName)
         }
         siriChatPresentation = .conversation(conversation.id)
         return (conversation.id, message)
@@ -1263,7 +1328,7 @@ final class ChatStore {
         let cloud: Bool
         if case .cloud = replyTarget(for: role) { cloud = true } else { cloud = false }
         let turns = ChatHistory.forRequest(conversation.messages, cloud: cloud)
-            .filter { $0.isError != true && $0.localOnly != true }
+            .filter { $0.isError != true && $0.localOnly != true && $0.localPrivacy == nil }
             .suffix(24)
         guard !turns.isEmpty else { throw SiriChatFailure.historyMissing }
         let transcript = turns.map { message in
@@ -1688,8 +1753,14 @@ final class ChatStore {
         }
         clearQuickReplies()
         recoveryAction = nil
+        privacyReroute = nil
         let persona = persona(for: data.conversations[index])
-        let destination: GenerationDestination
+        let conversationHistory = data.conversations[index].messages
+        var destination: GenerationDestination
+        var privacyNote: LocalPrivacyNote?
+        var privacyRerouted = false
+        var routeDecision: RouteDecision?
+        var routeScan: SensitiveInfoScan = .clean
         if localVoice {
             guard let model = voiceModel(for: persona) else {
                 error = "请先选好语音通话使用的本地模型。"
@@ -1701,13 +1772,49 @@ final class ChatStore {
                 offerLocalRecovery(for: id, persona: persona)
                 return false
             }
-            destination = configured
+            do {
+                let adjusted = try privacyAdjustedDestination(
+                    configured,
+                    text: text,
+                    persona: persona,
+                    history: conversationHistory,
+                    conversationID: id,
+                    allowAskApprovalOnce: approvedPrivacyOnce
+                )
+                approvedPrivacyOnce = false
+                destination = adjusted.destination
+                privacyNote = adjusted.note
+                privacyRerouted = adjusted.rerouted
+                routeDecision = adjusted.decision
+                routeScan = adjusted.scan
+            } catch let approval as PrivacyApprovalNeededError {
+                approvedPrivacyOnce = false
+                pendingPrivacyApproval = PrivacyApprovalRequest(
+                    conversationID: id,
+                    text: text,
+                    attachments: attachments,
+                    deepThinking: deepThinking,
+                    kinds: approval.kinds,
+                    hasLocalFallback: privacyLocalModel(for: persona) != nil
+                )
+                return false
+            } catch {
+                approvedPrivacyOnce = false
+                self.error = error.localizedDescription
+                return false
+            }
+        }
+        if privacyRerouted, let privacyNote {
+            privacyReroute = PrivacyRerouteNotice(conversationID: id, kinds: privacyNote.kinds,
+                                                  modelName: privacyNote.localModelName)
         }
         if generatingFor != nil {
             // Local model engines share prepared state; only cloud text can run concurrently.
             guard !localVoice, attachments.isEmpty,
                   case let .cloud(connection, key) = destination else {
-                error = "当前本地模型或语音任务正在运行；云端文字对话可同时生成。"
+                error = privacyRerouted
+                    ? "检测到敏感信息，本条需要在本机处理；本地模型正忙，请稍后重试（不会上传云端）。"
+                    : "当前本地模型或语音任务正在运行；云端文字对话可同时生成。"
                 return false
             }
             return sendParallelCloud(text, conversationID: id, index: index,
@@ -1716,7 +1823,8 @@ final class ChatStore {
         }
         return startMessage(text, attachments: attachments, in: data.conversations[index],
                             destination: destination, localVoice: localVoice,
-                            deepThinking: deepThinking) != nil
+                            deepThinking: deepThinking, privacyNote: privacyNote,
+                            routeDecision: routeDecision, routeScan: routeScan) != nil
     }
 
     /// Each secondary cloud request owns its task, stream and saved reply.
@@ -1821,14 +1929,32 @@ final class ChatStore {
         }
         clearQuickReplies()
         recoveryAction = nil
-        guard let destination = makeDestination(for: persona, hasImages: false) else {
+        privacyReroute = nil
+        let messageText = LocationCardPolicy.messageText(for: payload)
+        guard let configured = makeDestination(for: persona, hasImages: false) else {
             offerLocalRecovery(for: id, persona: persona)
             return false
         }
-        return startMessage(LocationCardPolicy.messageText(for: payload), attachments: [],
-                            in: conversation, destination: destination,
-                            localVoice: false, deepThinking: deepThinking,
-                            locationCard: payload) != nil
+        let adjusted: (destination: GenerationDestination, note: LocalPrivacyNote?, rerouted: Bool, decision: RouteDecision?, scan: SensitiveInfoScan)
+        do {
+            adjusted = try privacyAdjustedDestination(configured, text: messageText, persona: persona,
+                                                      history: conversation.messages, conversationID: id)
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+        guard startMessage(messageText, attachments: [],
+                           in: conversation, destination: adjusted.destination,
+                           localVoice: false, deepThinking: deepThinking,
+                           locationCard: payload,
+                           privacyNote: adjusted.note,
+                           routeDecision: adjusted.decision,
+                           routeScan: adjusted.scan) != nil else { return false }
+        if adjusted.rerouted, let note = adjusted.note {
+            privacyReroute = PrivacyRerouteNotice(conversationID: id, kinds: note.kinds,
+                                                  modelName: note.localModelName)
+        }
+        return true
     }
 
     /// 发起每日「续火花 / 脑控续火花」互动（IOS-QA-26）。
@@ -1844,10 +1970,7 @@ final class ChatStore {
         let persona = persona(for: conversation)
         clearQuickReplies()
         recoveryAction = nil
-        guard let destination = makeDestination(for: persona, hasImages: false) else {
-            offerLocalRecovery(for: id, persona: persona)
-            return false
-        }
+        privacyReroute = nil
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanTheme = theme.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedTitle = cleanTitle.isEmpty ? "续火花" : String(cleanTitle.prefix(32))
@@ -1884,11 +2007,30 @@ final class ChatStore {
             emoji: cleanEmoji,
             thoughtPrompt: cleanThought?.isEmpty == false ? cleanThought : nil
         )
-        return startMessage(messageText, attachments: [],
-                            in: conversation, destination: destination,
-                            localVoice: false, deepThinking: deepThinking,
-                            sparkCard: userCard, thoughtLinkOverride: thoughtOverride,
-                            pendingSpark: pending) != nil
+        guard let configured = makeDestination(for: persona, hasImages: false) else {
+            offerLocalRecovery(for: id, persona: persona)
+            return false
+        }
+        let adjusted: (destination: GenerationDestination, note: LocalPrivacyNote?, rerouted: Bool, decision: RouteDecision?, scan: SensitiveInfoScan)
+        do {
+            adjusted = try privacyAdjustedDestination(configured, text: messageText, persona: persona,
+                                                      history: conversation.messages, conversationID: id)
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+        guard startMessage(messageText, attachments: [],
+                           in: conversation, destination: adjusted.destination,
+                           localVoice: false, deepThinking: deepThinking,
+                           sparkCard: userCard, thoughtLinkOverride: thoughtOverride,
+                           pendingSpark: pending, privacyNote: adjusted.note,
+                           routeDecision: adjusted.decision,
+                           routeScan: adjusted.scan) != nil else { return false }
+        if adjusted.rerouted, let note = adjusted.note {
+            privacyReroute = PrivacyRerouteNotice(conversationID: id, kinds: note.kinds,
+                                                  modelName: note.localModelName)
+        }
+        return true
     }
 
     private func startMessage(_ text: String, attachments: [ImageAttachment], in existing: Conversation,
@@ -1898,7 +2040,10 @@ final class ChatStore {
                               locationCard: LocationCardPayload? = nil,
                               sparkCard: SparkCardPayload? = nil,
                               thoughtLinkOverride: ThoughtLinkState? = nil,
-                              pendingSpark: PendingSparkTurn? = nil) -> ChatMessage? {
+                              pendingSpark: PendingSparkTurn? = nil,
+                              privacyNote: LocalPrivacyNote? = nil,
+                              routeDecision: RouteDecision? = nil,
+                              routeScan: SensitiveInfoScan = .clean) -> ChatMessage? {
         var next = data
         var conversation = existing
         if let thoughtLinkOverride {
@@ -1911,6 +2056,7 @@ final class ChatStore {
         if localVoice { message.localOnly = true }
         if fromSiri { message.sentFromSiri = true }
         message.scheduledMessageID = scheduledMessageID
+        message.localPrivacy = privacyNote
         if !attachments.isEmpty { message.attachments = attachments }
         if let locationCard { message.locationCard = locationCard }
         if let sparkCard { message.sparkCard = sparkCard }
@@ -1932,7 +2078,8 @@ final class ChatStore {
         pendingRegeneratedFrom = nil
         pendingSparkTurn = pendingSpark
         generate(conversation: conversation, messages: conversation.messages, destination: destination,
-                 deepThinking: deepThinking && !localVoice, localVoice: localVoice, summary: summary)
+                 deepThinking: deepThinking && !localVoice, localVoice: localVoice, summary: summary,
+                 routeDecision: routeDecision, routeScan: routeScan)
         return message
     }
 
@@ -1946,10 +2093,15 @@ final class ChatStore {
               last.role == .assistant else { return false }
         clearQuickReplies()
         recoveryAction = nil
+        privacyReroute = nil
         let previous = data.conversations[index].messages.dropLast().last
         let persona = persona(for: data.conversations[index])
         let localVoice = last.localOnly == true || previous?.localOnly == true
-        let destination: GenerationDestination
+        var destination: GenerationDestination
+        var privacyNote: LocalPrivacyNote?
+        var privacyRerouted = false
+        var routeDecision: RouteDecision?
+        var routeScan: SensitiveInfoScan = .clean
         if localVoice {
             guard let model = voiceModel(for: persona) else {
                 error = "请先选好语音通话使用的本地模型。"
@@ -1962,19 +2114,46 @@ final class ChatStore {
                 offerLocalRecovery(for: id, persona: persona)
                 return false
             }
-            destination = configured
+            do {
+                let adjusted = try privacyAdjustedDestination(
+                    configured,
+                    text: previous?.text ?? "",
+                    persona: persona,
+                    // 已经标记为「仅本机」的历史消息，重新生成也不得出云。
+                    requiresLocal: previous?.localPrivacy != nil,
+                    history: Array(data.conversations[index].messages.dropLast(2)),
+                    conversationID: id
+                )
+                destination = adjusted.destination
+                privacyNote = adjusted.note
+                privacyRerouted = adjusted.rerouted
+                routeDecision = adjusted.decision
+                routeScan = adjusted.scan
+            } catch {
+                self.error = error.localizedDescription
+                return false
+            }
         }
         var next = data
         next.conversations[index].messages.removeLast()
+        if let previous, let privacyNote, previous.localPrivacy == nil,
+           let position = next.conversations[index].messages.lastIndex(where: { $0.id == previous.id }) {
+            next.conversations[index].messages[position].localPrivacy = privacyNote
+        }
         next.conversations[index].updatedAt = Date()
         let conversation = next.conversations[index]
         guard persist(next) else { return false }
+        if privacyRerouted, let privacyNote {
+            privacyReroute = PrivacyRerouteNotice(conversationID: id, kinds: privacyNote.kinds,
+                                                  modelName: privacyNote.localModelName)
+        }
 
         cancelMemorySummary()
         pendingRegeneratedFrom = last.id
         pendingSparkTurn = nil
         generate(conversation: conversation, messages: conversation.messages, destination: destination,
-                 deepThinking: deepThinking && !localVoice, localVoice: localVoice)
+                 deepThinking: deepThinking && !localVoice, localVoice: localVoice,
+                 routeDecision: routeDecision, routeScan: routeScan)
         return true
     }
 
@@ -2002,6 +2181,446 @@ final class ChatStore {
 
     func dismissRecovery() {
         recoveryAction = nil
+    }
+
+    func dismissPrivacyReroute() {
+        privacyReroute = nil
+    }
+
+    func dismissInterruptedLoad() {
+        lastInterruptedLoad = nil
+    }
+
+    func approvePendingPrivacyUpload() {
+        guard let req = pendingPrivacyApproval else { return }
+        pendingPrivacyApproval = nil
+        approvedPrivacyOnce = true
+        _ = send(req.text, attachments: req.attachments, in: req.conversationID,
+                 localVoice: false, deepThinking: req.deepThinking)
+    }
+
+    func useLocalForPendingPrivacy() {
+        guard let req = pendingPrivacyApproval,
+              let index = conversationIndex(for: req.conversationID) else {
+            pendingPrivacyApproval = nil
+            return
+        }
+        pendingPrivacyApproval = nil
+        let role = persona(for: data.conversations[index])
+        guard let model = privacyLocalModel(for: role) else {
+            error = "本机没有可用的本地模型，请先导入模型。"
+            return
+        }
+        let scan = SensitiveInfoDetector.scan(req.text)
+        let note = LocalPrivacyNote(kinds: scan.kinds, rerouted: true, localModelName: model.name)
+        let decision = RouteDecision(target: .local, reasons: [.userRequestedLocal], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false)
+        _ = startMessage(req.text, attachments: req.attachments, in: data.conversations[index],
+                         destination: localDestination(model), localVoice: false,
+                         deepThinking: req.deepThinking, privacyNote: note,
+                         routeDecision: decision, routeScan: scan)
+    }
+
+    func cancelPendingPrivacyApproval() {
+        pendingPrivacyApproval = nil
+    }
+
+    private struct PrivacyApprovalNeededError: Error {
+        let kinds: [SensitiveInfoKind]
+    }
+
+    func handleSceneDidEnterBackground() {
+        idleUnloadTask?.cancel()
+        guard edgeCloudSettings.enabled, edgeCloudSettings.idleUnload else { return }
+        idleUnloadTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(LocalLoadGuard.idleUnloadInterval))
+            guard !Task.isCancelled, let self else { return }
+            guard self.generatingFor == nil, !self.generatingStandalone, self.generatingGroupFor == nil else { return }
+            await self.discardPreparedModels()
+        }
+    }
+
+    func handleSceneDidBecomeActive() {
+        idleUnloadTask?.cancel()
+        idleUnloadTask = nil
+    }
+
+    func refreshExperimentRecords() async {
+        experimentRecords = await experimentStore.allRecords()
+        experimentPrices = await experimentStore.allPrices()
+    }
+
+    func clearExperimentRecords() async {
+        await experimentStore.clear()
+        experimentRecords = []
+    }
+
+    func setExperimentPrice(provider: String, inputPerMTok: Double?, outputPerMTok: Double?) async {
+        if let inputPerMTok, let outputPerMTok, inputPerMTok >= 0, outputPerMTok >= 0 {
+            await experimentStore.setPrice(provider: provider, price: ProviderPrice(inputPerMTok: inputPerMTok, outputPerMTok: outputPerMTok))
+        } else {
+            await experimentStore.setPrice(provider: provider, price: nil)
+        }
+        experimentPrices = await experimentStore.allPrices()
+    }
+
+    func exportExperimentCSVURL() async throws -> URL {
+        try await experimentStore.exportCSVTempFile()
+    }
+
+    func stopBenchmark() {
+        benchmarkTask?.cancel()
+        benchmarkTask = nil
+        runningBenchmark = false
+        benchmarkProgress = nil
+    }
+
+    /// 运行 10 任务 × 3 路由分组（仅本地 / 仅云端 / 自动路由）对照实验，写入 JSONL 指标与新会话。
+    func startBenchmarkExperiment() {
+        guard !runningBenchmark, generatingFor == nil, !generatingStandalone else { return }
+        let persona = visiblePersonas.first ?? .assistant
+        guard let conversationID = createConversation(with: persona) else { return }
+        guard let index = conversationIndex(for: conversationID) else { return }
+        let total = ExperimentTasks.all.count * ExperimentTasks.defaultArms.count
+        runningBenchmark = true
+        benchmarkProgress = (0, total)
+        benchmarkTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                self.runningBenchmark = false
+                self.benchmarkProgress = nil
+                self.benchmarkTask = nil
+            }
+            var done = 0
+            for arm in ExperimentTasks.defaultArms {
+                for task in ExperimentTasks.all {
+                    if Task.isCancelled { return }
+                    await self.runSingleBenchmarkTask(task, arm: arm, persona: persona, conversationID: conversationID)
+                    done += 1
+                    self.benchmarkProgress = (done, total)
+                }
+            }
+            await self.refreshExperimentRecords()
+            if let idx = self.conversationIndex(for: conversationID) {
+                var next = self.data
+                var summary = ChatMessage(role: .assistant, text: "对照实验已完成（共 \(done) 次生成），请在「设置 › 端云协同与隐私」查看统计或导出 CSV。")
+                summary.createdAt = Date()
+                next.conversations[idx].messages.append(summary)
+                _ = self.persist(next)
+            }
+            _ = index
+        }
+    }
+
+    private func runSingleBenchmarkTask(
+        _ task: ExperimentTask,
+        arm: RouteMode,
+        persona: Persona,
+        conversationID: Conversation.ID
+    ) async {
+        let localModel = privacyLocalModel(for: persona)
+        let modelMb = localModel.map { modelFileSizeMb($0) } ?? 0
+        let cloudConnection = activeConnection.flatMap { (!$0.isTestService && connectionIsUsable($0.id)) ? $0 : nil }
+        let cloudKey = cloudConnection.flatMap { try? credentials.read(for: $0.id) } ?? ""
+        let cloudReady = cloudConnection != nil && (!(cloudConnection?.requiresKey ?? true) || !cloudKey.isEmpty)
+        let env = RouteEnvironment(
+            network: currentNetworkQuality,
+            availableMemoryMb: availableMemoryMb(fallbackFor: modelMb),
+            localModelMb: modelMb,
+            localModelReady: localModel != nil,
+            cloudReady: cloudReady,
+            costSensitive: edgeCloudSettings.costSensitive
+        )
+        let scan = PrivacyGuard.scan(task.prompt)
+        let profile = TaskProfile(input: task.prompt)
+        let decision = EdgeCloudRouter.decide(
+            task: profile, env: env, mode: arm,
+            policy: edgeCloudSettings.privacy, scan: scan,
+            fallbackEnabled: edgeCloudSettings.fallbackEnabled
+        )
+        let price = cloudConnection.flatMap { experimentPrices[$0.preset?.rawValue ?? "custom"] }
+        let meta = GenerationMeta(
+            target: decision.target.rawValue,
+            reasons: decision.reasons.map(\.rawValue),
+            mode: arm.rawValue,
+            privacyPolicy: edgeCloudSettings.privacy.rawValue,
+            model: decision.useCloud ? (cloudConnection?.model ?? "") : (localModel?.name ?? ""),
+            provider: decision.useCloud ? (cloudConnection?.preset?.rawValue ?? "custom") : "local",
+            complexity: profile.complexity,
+            inputChars: task.prompt.count,
+            sensitiveFound: scan.total,
+            agent: "none",
+            taskId: task.id,
+            arm: arm.rawValue,
+            priceInCnyPerMTok: price?.inputPerMTok,
+            priceOutCnyPerMTok: price?.outputPerMTok
+        )
+        let trace = GenerationTrace(meta: meta)
+        if decision.isBlocked {
+            await experimentStore.add(trace.finish(
+                success: false,
+                error: decision.reasons.map(\.title).joined(separator: "；"),
+                input: task.prompt,
+                requiredAny: task.requiredAny,
+                targetOverride: RouteTarget.blocked.rawValue
+            ))
+            return
+        }
+        let userMsg = ChatMessage(role: .user, text: task.prompt)
+        var promptText = task.prompt
+        var placeholders: [String: String] = [:]
+        if decision.useCloud && decision.redactBeforeUpload {
+            let redacted = PrivacyGuard.redact(promptText)
+            promptText = redacted.text
+            placeholders = redacted.placeholders
+            trace.sensitiveRedacted = redacted.redactedCount
+        }
+        let system = Edition.assistantInstructions
+        let dest: GenerationDestination
+        if decision.useCloud, let cloudConnection {
+            dest = .cloud(cloudConnection, cloudKey)
+            trace.cloudCharsSent = system.count + promptText.count
+        } else if let localModel {
+            dest = localDestination(localModel)
+        } else {
+            await experimentStore.add(trace.finish(success: false, error: "无可用模型", input: task.prompt, requiredAny: task.requiredAny))
+            return
+        }
+        var requestMsg = userMsg
+        requestMsg.text = promptText
+        var output = ""
+        do {
+            try await stream(dest, persona: persona, messages: [requestMsg], deepThinking: false,
+                             systemPrompt: system, showProviderThinking: false,
+                             onReady: {}, onRetry: { output = "" }, onUsage: { _ in },
+                             onThinking: { _ in }, onText: { chunk in
+                trace.onText(chunk)
+                output += chunk
+            })
+            if !placeholders.isEmpty {
+                output = PrivacyGuard.restore(output, placeholders: placeholders)
+            }
+            let ok = !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            await experimentStore.add(trace.finish(success: ok, output: output, input: task.prompt, requiredAny: task.requiredAny))
+        } catch {
+            await experimentStore.add(trace.finish(success: false, error: error.localizedDescription, output: output, input: task.prompt, requiredAny: task.requiredAny))
+        }
+        _ = conversationID
+    }
+
+    var edgeCloudSettings: EdgeCloudSettings {
+        library.edgeCloudSettings ?? .defaultForEdition
+    }
+
+    @discardableResult
+    func setEdgeCloudSettings(_ settings: EdgeCloudSettings) -> Bool {
+        var next = library
+        next.edgeCloudSettings = settings
+        return persistLibrary(next)
+    }
+
+    private func startNetworkMonitoring() {
+        #if canImport(Network)
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let quality: NetworkQuality
+            switch path.status {
+            case .satisfied:
+                quality = path.isConstrained ? .poor : .good
+            case .unsatisfied, .requiresConnection:
+                quality = .offline
+            @unknown default:
+                quality = .unknown
+            }
+            Task { @MainActor [weak self] in
+                self?.currentNetworkQuality = quality
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.lumalocal.network-monitor"))
+        pathMonitor = monitor
+        #endif
+    }
+
+    /// 读取设备可用内存（MB）；模拟器/macOS 上 `os_proc_available_memory()` 返回 0 时给出保守默认值。
+    private func availableMemoryMb(fallbackFor modelMb: Int64) -> Int64 {
+        #if canImport(os) && os(iOS) && !targetEnvironment(simulator)
+        let bytes = os_proc_available_memory()
+        if bytes > 0 { return Int64(bytes / (1024 * 1024)) }
+        #endif
+        return max(6_144, modelMb + modelMb / 4 + 1_024)
+    }
+
+    private func modelFileSizeMb(_ model: LocalModel) -> Int64 {
+        let url = modelFiles.url(for: model.id, format: model.fileFormat)
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
+        let bytes = Int64(values?.fileSize ?? 0)
+        return max(1, bytes / (1024 * 1024))
+    }
+
+    /// 供设置页预览当前环境快照（不发起请求、不加载权重）。
+    func currentRouteEnvironment(for persona: Persona? = nil) -> RouteEnvironment {
+        let targetPersona = persona ?? visiblePersonas.first ?? .assistant
+        let localModel = privacyLocalModel(for: targetPersona)
+        let modelMb = localModel.map { modelFileSizeMb($0) } ?? 0
+        let cloudReady: Bool
+        if let activeConnection, !activeConnection.isTestService, connectionIsUsable(activeConnection.id) {
+            cloudReady = true
+        } else {
+            cloudReady = visibleConnections.contains { !$0.isTestService && connectionIsUsable($0.id) }
+        }
+        return RouteEnvironment(
+            network: currentNetworkQuality,
+            availableMemoryMb: availableMemoryMb(fallbackFor: modelMb),
+            localModelMb: modelMb,
+            localModelReady: localModel != nil,
+            cloudReady: cloudReady,
+            costSensitive: edgeCloudSettings.costSensitive
+        )
+    }
+
+    /// 发送前的端云协同选路与本机隐私检查。
+    ///
+    /// - `edgeCloudSettings.enabled == false`（标准版默认）：沿用既有轻量敏感检测逻辑；
+    /// - `edgeCloudSettings.enabled == true`（竞赛版默认）：走 `EdgeCloudRouter.decide(...)`，
+    ///   支持本地优先、上传前脱敏（并本地还原）、每次询问安全拦截、禁止外传与失败回退。
+    private func privacyAdjustedDestination(
+        _ destination: GenerationDestination,
+        text: String,
+        persona: Persona,
+        requiresLocal: Bool = false,
+        history: [ChatMessage] = [],
+        conversationID: Conversation.ID? = nil,
+        allowAskApprovalOnce: Bool = false
+    ) throws -> (
+        destination: GenerationDestination,
+        note: LocalPrivacyNote?,
+        rerouted: Bool,
+        decision: RouteDecision?,
+        scan: SensitiveInfoScan
+    ) {
+        let settings = edgeCloudSettings
+        let messageScan = SensitiveInfoDetector.scan(text)
+
+        guard settings.enabled else {
+            guard messageScan.hasSensitive || requiresLocal else {
+                return (destination, nil, false, nil, .clean)
+            }
+            switch destination {
+            case .cloud:
+                guard let model = privacyLocalModel(for: persona) else {
+                    throw GenerationError(message: "检测到敏感信息，但本机没有可用的本地模型；本条未发送，请先在「本地模型」导入模型。")
+                }
+                let note = LocalPrivacyNote(kinds: messageScan.kinds, rerouted: true, localModelName: model.name)
+                return (localDestination(model), note, true, nil, messageScan)
+            case .local(let model, _):
+                return (destination,
+                        LocalPrivacyNote(kinds: messageScan.kinds, rerouted: false, localModelName: model.name),
+                        false, nil, messageScan)
+            case .appleIntelligence:
+                return (destination,
+                        LocalPrivacyNote(kinds: messageScan.kinds, rerouted: false, localModelName: nil),
+                        false, nil, messageScan)
+            }
+        }
+
+        // 竞赛版：隐私扫描覆盖可能出云的全部文本（当前输入 + 未标记仅本机的历史消息）。
+        let scannableHistory = history
+            .filter { $0.localOnly != true && $0.localPrivacy == nil && $0.isError != true }
+            .map(\.text)
+        let scan = PrivacyGuard.scanAll(scannableHistory + [text])
+        let configuredIsCloud: Bool
+        if case .cloud = destination { configuredIsCloud = true } else { configuredIsCloud = false }
+        let localModel = privacyLocalModel(for: persona)
+        let modelMb = localModel.map { modelFileSizeMb($0) } ?? 0
+        let hasCloudCandidate = configuredIsCloud || (activeConnection != nil && !(activeConnection?.isTestService ?? true))
+        let env = RouteEnvironment(
+            network: currentNetworkQuality,
+            availableMemoryMb: availableMemoryMb(fallbackFor: modelMb),
+            localModelMb: modelMb,
+            localModelReady: localModel != nil,
+            cloudReady: hasCloudCandidate,
+            costSensitive: settings.costSensitive
+        )
+        let task = TaskProfile(
+            input: text,
+            userRequestedLocal: requiresLocal || (!configuredIsCloud && settings.mode == .auto),
+            userRequestedCloud: false
+        )
+        let effectiveMode: RouteMode = requiresLocal ? .localOnly : settings.mode
+        let decision = EdgeCloudRouter.decide(
+            task: task,
+            env: env,
+            mode: effectiveMode,
+            policy: settings.privacy,
+            scan: scan,
+            fallbackEnabled: settings.fallbackEnabled
+        )
+
+        if decision.isBlocked {
+            if let conversationID {
+                latestRouteEvidence[conversationID] = RouteEvidence.resolve(
+                    planned: decision,
+                    sensitiveFound: scan.total,
+                    cloudAttempted: false,
+                    cloudCharsSent: 0,
+                    sensitiveRedacted: 0,
+                    fallbackUsed: false
+                )
+            }
+            let detail = decision.reasons.map(\.title).joined(separator: "；")
+            throw GenerationError(message: "已由端云路由拦截：\(detail)。")
+        }
+
+        if decision.useCloud {
+            if decision.needsUserApproval && !allowAskApprovalOnce {
+                if let conversationID {
+                    latestRouteEvidence[conversationID] = RouteEvidence.resolve(
+                        planned: .blocked(.privacyNeedsApproval),
+                        sensitiveFound: scan.total,
+                        cloudAttempted: false,
+                        cloudCharsSent: 0,
+                        sensitiveRedacted: 0,
+                        fallbackUsed: false
+                    )
+                }
+                throw PrivacyApprovalNeededError(kinds: scan.kinds)
+            }
+            let resolvedCloud: GenerationDestination
+            if case .cloud = destination {
+                resolvedCloud = destination
+            } else if let connection = activeConnection, !connection.isTestService, connectionIsUsable(connection.id),
+                      let key = try? credentials.read(for: connection.id),
+                      (!connection.requiresKey || !key.isEmpty) {
+                resolvedCloud = .cloud(connection, key)
+            } else if let fallbackLocal = localModel {
+                let note = scan.hasSensitive ? LocalPrivacyNote(kinds: scan.kinds, rerouted: false, localModelName: fallbackLocal.name) : nil
+                return (localDestination(fallbackLocal), note, false,
+                        RouteDecision(target: .local, reasons: [.cloudNotConfigured], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false),
+                        scan)
+            } else {
+                throw GenerationError(message: "当前没有可用的云端或本地模型。")
+            }
+            return (resolvedCloud, nil, false, decision, scan)
+        }
+
+        guard let model = localModel else {
+            throw GenerationError(message: "当前路由要求在本地处理，但本机没有可用的本地模型，请先导入模型。")
+        }
+        let rerouted = configuredIsCloud
+        let note: LocalPrivacyNote? = (scan.hasSensitive || requiresLocal)
+            ? LocalPrivacyNote(kinds: messageScan.hasSensitive ? messageScan.kinds : scan.kinds,
+                               rerouted: rerouted && scan.hasSensitive,
+                               localModelName: model.name)
+            : nil
+        return (localDestination(model), note, rerouted && scan.hasSensitive, decision, scan)
+    }
+
+    /// 隐私改道时可用的本地模型：优先角色/全局的本地选择，其次任一已安装且文件完好的模型。
+    private func privacyLocalModel(for persona: Persona) -> LocalModel? {
+        if case .local(let model) = replyTarget(for: persona), let model, localModelFileExists(model) {
+            return model
+        }
+        if let active = activeLocalModel, localModelFileExists(active) { return active }
+        return localModels.first(where: localModelFileExists)
     }
 
     /// 把会话角色改绑到本地模型；没有绑定则切换到全局本地来源。返回是否成功。
@@ -2128,6 +2747,20 @@ final class ChatStore {
     func prepareLocalModel(_ model: LocalModel) async throws {
         guard generatingFor == nil, !generatingStandalone, !quickRepliesLoading, memorySummaryTask == nil else { return }
         let url = modelFiles.url(for: model.id, format: model.fileFormat)
+        if edgeCloudSettings.loadGuard {
+            let fileBytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            let availBytes = availableMemoryMb(fallbackFor: max(1, fileBytes >> 20)) << 20
+            let decision = loadGuard.precheck(modelBytes: fileBytes, availableBytes: availBytes)
+            if !decision.allowed, let message = decision.message {
+                throw GenerationError(message: message)
+            }
+            loadGuard.beginLoad(modelID: model.id.uuidString)
+        }
+        defer {
+            if edgeCloudSettings.loadGuard {
+                loadGuard.endLoad()
+            }
+        }
         if model.fileFormat == .litertlm {
             await localInference.discardPreparedModel()
             try await liteRTInference.prepare(url: url, settings: model.effectiveGeneration,
@@ -2956,7 +3589,9 @@ final class ChatStore {
         destination: GenerationDestination,
         deepThinking: Bool,
         localVoice: Bool,
-        summary: MemorySummaryRequest? = nil
+        summary: MemorySummaryRequest? = nil,
+        routeDecision: RouteDecision? = nil,
+        routeScan: SensitiveInfoScan = .clean
     ) {
         let id = conversation.id
         let role = persona(for: conversation)
@@ -2985,11 +3620,10 @@ final class ChatStore {
         // 统一由 PromptComposer 构建（系统规则→预设→角色→记忆→身份→世界观→深度思考→云端原则），
         // 本地规则用该模型设置里的 systemPrompt；本地/云端都通过 `stream(..., systemPrompt:)` 注入，
         // 不再在 persona 上二次拼接。
-        let system = generationSystemPrompt(persona: role, identity: identities?.activeIdentity,
-                                            deepThinking: deepThinking && !usesAppleIntelligence, cloud: isCloudDestination,
-                                            localModel: localModel,
-                                            thoughtLink: localVoice ? nil : conversation.thoughtLink)
-        lastGeneratedSystemPrompt = system
+        let rawSystem = generationSystemPrompt(persona: role, identity: identities?.activeIdentity,
+                                               deepThinking: deepThinking && !usesAppleIntelligence, cloud: isCloudDestination,
+                                               localModel: localModel,
+                                               thoughtLink: localVoice ? nil : conversation.thoughtLink)
         // E9：本地/云端都先过滤历史（空白正文 / 未完成半段 / 错误气泡 / 仅本机消息）。
         // 云端请求层 `CloudChat.makeRequest` 会再过滤一次，保持幂等。
         let filteredMessages = ChatHistory.forRequest(messages, cloud: isCloudDestination)
@@ -3001,12 +3635,104 @@ final class ChatStore {
             imageAdjustedMessages = filteredMessages
         }
         // 位置卡片在发送请求时展开成结构化提示（不改动历史气泡原文，不编造经纬度）。
-        let requestMessages: [ChatMessage] = imageAdjustedMessages.map { msg in
+        let rawRequestMessages: [ChatMessage] = imageAdjustedMessages.map { msg in
             guard let loc = msg.locationCard else { return msg }
             var enriched = msg
             enriched.text = LocationCardPolicy.promptGuidance(for: loc)
             return enriched
         }
+
+        // 出云脱敏：仅在端云协同决策要求脱敏且目标为云端时触发；映射表只留本机内存。
+        let system: String
+        let requestMessages: [ChatMessage]
+        let redactionPlaceholders: [String: String]
+        let cloudCharsSent: Int
+        if isCloudDestination, let routeDecision, routeDecision.redactBeforeUpload {
+            let batch = PrivacyGuard.redactAll([rawSystem] + rawRequestMessages.map(\.text))
+            system = batch.texts[0]
+            var redactedMsgs = rawRequestMessages
+            for idx in redactedMsgs.indices {
+                redactedMsgs[idx].text = batch.texts[idx + 1]
+            }
+            requestMessages = redactedMsgs
+            redactionPlaceholders = batch.placeholders
+            cloudCharsSent = batch.texts.reduce(0) { $0 + $1.count }
+        } else {
+            system = rawSystem
+            requestMessages = rawRequestMessages
+            redactionPlaceholders = [:]
+            cloudCharsSent = isCloudDestination ? (rawSystem.count + rawRequestMessages.reduce(0) { $0 + $1.text.count }) : 0
+        }
+
+        if let routeDecision, !localVoice {
+            latestRouteEvidence[id] = RouteEvidence.resolve(
+                planned: routeDecision,
+                sensitiveFound: routeScan.total,
+                cloudAttempted: isCloudDestination,
+                cloudCharsSent: cloudCharsSent,
+                sensitiveRedacted: redactionPlaceholders.count,
+                fallbackUsed: false
+            )
+        }
+
+        // 决定是否启用云端原生智能体 / 多智能体协作。
+        let activeAgentMode: String
+        let cloudConnForAgent: (Connection, String)?
+        if case let .cloud(conn, key) = destination,
+           conn.kind == .chatCompletions,
+           edgeCloudSettings.enabled,
+           (edgeCloudSettings.agentMode || edgeCloudSettings.multiAgent) {
+            activeAgentMode = edgeCloudSettings.multiAgent ? "crew" : "cloud_tools"
+            cloudConnForAgent = (conn, key)
+        } else {
+            activeAgentMode = "none"
+            cloudConnForAgent = nil
+        }
+
+        // 实验指标跟踪（不含任何对话原文）。
+        let currentSettings = edgeCloudSettings
+        let userInputForTrace = messages.last(where: { $0.role == .user })?.text ?? ""
+        let trace: GenerationTrace?
+        if currentSettings.metricsEnabled, !localVoice, let routeDecision {
+            let modelLabel: String
+            let providerLabel: String
+            switch destination {
+            case .cloud(let c, _):
+                modelLabel = c.model
+                providerLabel = c.preset?.rawValue ?? "custom"
+            case .local(let m, _):
+                modelLabel = m.name
+                providerLabel = "local"
+            case .appleIntelligence:
+                modelLabel = "apple-intelligence"
+                providerLabel = "apple"
+            }
+            let price: ProviderPrice? = {
+                guard case let .cloud(c, _) = destination else { return nil }
+                return experimentPrices[c.preset?.rawValue ?? "custom"]
+            }()
+            let created = GenerationTrace(meta: GenerationMeta(
+                target: isCloudDestination ? "CLOUD" : "LOCAL",
+                reasons: routeDecision.reasons.map(\.rawValue),
+                mode: currentSettings.mode.rawValue,
+                privacyPolicy: currentSettings.privacy.rawValue,
+                model: modelLabel,
+                provider: providerLabel,
+                complexity: EdgeCloudRouter.estimateComplexity(input: userInputForTrace, needsTools: activeAgentMode != "none"),
+                inputChars: userInputForTrace.count,
+                sensitiveFound: routeScan.total,
+                agent: activeAgentMode,
+                priceInCnyPerMTok: price?.inputPerMTok,
+                priceOutCnyPerMTok: price?.outputPerMTok
+            ))
+            created.cloudCharsSent = cloudCharsSent
+            created.sensitiveRedacted = redactionPlaceholders.count
+            trace = created
+        } else {
+            trace = nil
+        }
+
+        lastGeneratedSystemPrompt = system
         lastGeneratedMessages = requestMessages
         let attempt = UUID()
         generationAttempt = attempt
@@ -3015,6 +3741,7 @@ final class ChatStore {
         partialReply = ""
         partialThinking = ""
         partialThinkingProvider = provider
+        agentStatusText = nil
         isStopping = false
         if !localVoice {
             let language = AppLanguageStore(defaults: preferences).resolved
@@ -3036,37 +3763,180 @@ final class ChatStore {
             var stoppedByUser = false
             var failureText: String?
             var recordedUsage: LocalTokenUsageSample?
+            var usedLocalModel = localModel
+            var fellBackToLocal = false
+            var activePlaceholders = redactionPlaceholders
             do {
-                let onText: @MainActor @Sendable (String) -> Void = { chunk in
-                    guard self.generationAttempt == attempt else { return }
-                    self.partialReply += output.filter.accept(chunk)
-                    if let tagged = output.takeTaggedThinking(), self.showProviderThinking {
-                        self.partialThinking += tagged
-                    }
-                    if !self.partialReply.isEmpty {
-                        self.generationActivity?.setPhase(.writing, attempt: attempt)
-                        self.generationActivity?.setProgress(generatedCharacters: self.partialReply.count, attempt: attempt)
+                let makeOnText: ([String: String]) -> (@MainActor @Sendable (String) -> Void) = { placeholders in
+                    { chunk in
+                        guard self.generationAttempt == attempt else { return }
+                        let appended = output.filter.accept(chunk)
+                        if !appended.isEmpty {
+                            self.partialReply += appended
+                            if !placeholders.isEmpty {
+                                self.partialReply = PrivacyGuard.restore(self.partialReply, placeholders: placeholders)
+                            }
+                        }
+                        if let tagged = output.takeTaggedThinking(), self.showProviderThinking {
+                            self.partialThinking += tagged
+                            if !placeholders.isEmpty {
+                                self.partialThinking = PrivacyGuard.restore(self.partialThinking, placeholders: placeholders)
+                            }
+                        }
+                        if !self.partialReply.isEmpty {
+                            self.generationActivity?.setPhase(.writing, attempt: attempt)
+                            self.generationActivity?.setProgress(generatedCharacters: self.partialReply.count, attempt: attempt)
+                        }
                     }
                 }
-                let onThinking: @MainActor @Sendable (String) -> Void = { chunk in
-                    guard self.generationAttempt == attempt, self.showProviderThinking, provider != nil else { return }
-                    self.partialThinking += chunk
+                let makeOnThinking: ([String: String]) -> (@MainActor @Sendable (String) -> Void) = { placeholders in
+                    { chunk in
+                        guard self.generationAttempt == attempt, self.showProviderThinking, provider != nil else { return }
+                        self.partialThinking += chunk
+                        if !placeholders.isEmpty {
+                            self.partialThinking = PrivacyGuard.restore(self.partialThinking, placeholders: placeholders)
+                        }
+                    }
                 }
-                try await stream(destination, persona: role, messages: requestMessages, deepThinking: deepThinking,
-                                 systemPrompt: system, showProviderThinking: showProviderThinking, onReady: {
-                    guard self.generationAttempt == attempt else { return }
-                    self.loadingLocalModel = false
-                    self.generationActivity?.setPhase(.generating, attempt: attempt)
-                }, onRetry: {
-                    guard self.generationAttempt == attempt else { return }
-                    self.partialReply = ""
-                    self.partialThinking = ""
-                    output.reset()
-                    self.generationActivity?.setPhase(.preparing, attempt: attempt)
-                }, onUsage: { sample in
-                    guard self.generationAttempt == attempt else { return }
-                    recordedUsage = sample
-                }, onThinking: onThinking, onText: onText)
+                do {
+                    if let (agentConnection, agentKey) = cloudConnForAgent {
+                        // 云端智能体 / 多智能体协作（仅 OpenAI 兼容端点；出云前已完成脱敏，回复在本地还原）。
+                        let historyPairs: [(String, String)] = requestMessages.dropLast().map { ($0.role.rawValue, $0.text) }
+                        let seedHistory: [SeedMessage] = requestMessages.dropLast().map { SeedMessage(role: $0.role.rawValue, content: $0.text) }
+                        let userPrompt = requestMessages.last?.text ?? ""
+                        let registry = ToolRegistry(tools: [
+                            CalculatorTool(),
+                            CurrentTimeTool(),
+                            ConversationSearchTool { historyPairs }
+                        ])
+                        struct CloudBridgeLlm: AgentLlm {
+                            let chat: CloudChat
+                            let connection: Connection
+                            let key: String
+                            func round(_ input: AgentRound, onText: @Sendable (String) async -> Void) async throws -> AgentRoundResult {
+                                let res = try await chat.completeAgentRound(connection: connection, key: key, round: input)
+                                if !res.text.isEmpty && res.toolCalls.isEmpty {
+                                    await onText(res.text)
+                                }
+                                return res
+                            }
+                        }
+                        let llm = CloudBridgeLlm(chat: cloudChat, connection: agentConnection, key: agentKey)
+                        let eventHandler: @Sendable (AgentEvent) async -> Void = { [weak self] event in
+                            await MainActor.run {
+                                guard let self, self.generationAttempt == attempt else { return }
+                                switch event {
+                                case .toolStarted(let name, _):
+                                    self.agentStatusText = "正在调用 \(name)…"
+                                case .toolFinished(let name, let ok, _):
+                                    trace?.onTool(ok: ok)
+                                    self.agentStatusText = ok ? "已完成 \(name)" : "\(name) 执行失败"
+                                case .stageChanged(let label):
+                                    self.agentStatusText = label
+                                }
+                            }
+                        }
+                        let emitAgentText: @MainActor @Sendable (String) -> Void = { text in
+                            guard self.generationAttempt == attempt else { return }
+                            trace?.onText(text)
+                            makeOnText(redactionPlaceholders)(text)
+                        }
+                        if activeAgentMode == "crew" {
+                            let crew = try await CrewOrchestrator(llm: llm, registry: registry, onEvent: eventHandler)
+                                .run(task: userPrompt, history: seedHistory)
+                            emitAgentText(crew.finalText)
+                        } else {
+                            let agentSystem = system + "\n\n" + AgentOrchestrator.systemPromptAddendum()
+                            _ = try await AgentOrchestrator(llm: llm, registry: registry, onEvent: eventHandler)
+                                .run(
+                                    AgentRound(systemPrompt: agentSystem, history: seedHistory, userMessage: userPrompt, tools: [], transcript: [])
+                                ) { text in
+                                    await emitAgentText(text)
+                                }
+                        }
+                        self.agentStatusText = nil
+                    } else {
+                        try await stream(destination, persona: role, messages: requestMessages, deepThinking: deepThinking,
+                                         systemPrompt: system, showProviderThinking: showProviderThinking, onReady: {
+                            guard self.generationAttempt == attempt else { return }
+                            self.loadingLocalModel = false
+                            self.generationActivity?.setPhase(.generating, attempt: attempt)
+                        }, onRetry: {
+                            guard self.generationAttempt == attempt else { return }
+                            self.partialReply = ""
+                            self.partialThinking = ""
+                            output.reset()
+                            self.generationActivity?.setPhase(.preparing, attempt: attempt)
+                        }, onUsage: { sample in
+                            guard self.generationAttempt == attempt else { return }
+                            recordedUsage = sample
+                        }, onThinking: makeOnThinking(redactionPlaceholders), onText: { chunk in
+                            trace?.onText(chunk)
+                            makeOnText(redactionPlaceholders)(chunk)
+                        })
+                    }
+                } catch {
+                    guard generationAttempt == attempt else { return }
+                    // 云端失败且策略允许回退、尚未输出正文、本机有可用模型 → 自动改走本地模型。
+                    if isCloudDestination,
+                       !Task.isCancelled,
+                       partialReply.isEmpty,
+                       routeDecision?.allowFallback == true,
+                       let fallbackModel = privacyLocalModel(for: role) {
+                        fellBackToLocal = true
+                        usedLocalModel = fallbackModel
+                        activePlaceholders = [:]
+                        trace?.fallbackUsed = true
+                        agentStatusText = nil
+                        output.reset()
+                        partialReply = ""
+                        partialThinking = ""
+                        loadingLocalModel = true
+                        generationActivity?.setPhase(.preparing, attempt: attempt)
+                        if let routeDecision, !localVoice {
+                            latestRouteEvidence[id] = RouteEvidence.resolve(
+                                planned: routeDecision,
+                                sensitiveFound: routeScan.total,
+                                cloudAttempted: true,
+                                cloudCharsSent: cloudCharsSent,
+                                sensitiveRedacted: redactionPlaceholders.count,
+                                fallbackUsed: true
+                            )
+                        }
+                        let localSystem = generationSystemPrompt(
+                            persona: role,
+                            identity: identities?.activeIdentity,
+                            deepThinking: deepThinking,
+                            cloud: false,
+                            localModel: fallbackModel,
+                            thoughtLink: localVoice ? nil : conversation.thoughtLink
+                        )
+                        let localMsgs = fallbackModel.fileFormat != .litertlm
+                            ? LocalImagePolicy.applying(ChatHistory.forRequest(messages, cloud: false), supportsVision: false)
+                            : ChatHistory.forRequest(messages, cloud: false)
+                        try await stream(localDestination(fallbackModel), persona: role, messages: localMsgs,
+                                         deepThinking: deepThinking, systemPrompt: localSystem,
+                                         showProviderThinking: showProviderThinking, onReady: {
+                            guard self.generationAttempt == attempt else { return }
+                            self.loadingLocalModel = false
+                            self.generationActivity?.setPhase(.generating, attempt: attempt)
+                        }, onRetry: {
+                            guard self.generationAttempt == attempt else { return }
+                            self.partialReply = ""
+                            self.partialThinking = ""
+                            output.reset()
+                            self.generationActivity?.setPhase(.preparing, attempt: attempt)
+                        }, onUsage: { sample in
+                            guard self.generationAttempt == attempt else { return }
+                            recordedUsage = sample
+                        }, onThinking: makeOnThinking([:]), onText: { chunk in
+                            trace?.onText(chunk)
+                            makeOnText([:])(chunk)
+                        })
+                    } else {
+                        throw error
+                    }
+                }
                 try Task.checkCancellation()
                 completed = true
             } catch {
@@ -3075,12 +3945,12 @@ final class ChatStore {
                     stoppedByUser = true
                 } else {
                     // E11：本地失败归一成用户可读文案；云端保持 `CloudChat.Failure` 的分类文案。
-                    let message = isCloudDestination || usesAppleIntelligence
+                    let message = (isCloudDestination && !fellBackToLocal) || usesAppleIntelligence
                         ? error.localizedDescription
                         : ChatErrorText.friendlyLocal(error.localizedDescription)
                     failureText = message
                     self.error = message
-                    if isCloudDestination {
+                    if isCloudDestination && !fellBackToLocal {
                         self.recoveryAction = RecoveryAction(conversationID: id)
                     }
                 }
@@ -3089,20 +3959,41 @@ final class ChatStore {
             // 空回复失败则落 Android 同款错误气泡，用户可对末条重新生成。
             guard generationAttempt == attempt else { return }
             partialReply += output.filter.finish()
+            if !activePlaceholders.isEmpty {
+                partialReply = PrivacyGuard.restore(partialReply, placeholders: activePlaceholders)
+            }
             if let tagged = output.takeTaggedThinking(), showProviderThinking {
                 partialThinking += tagged
+                if !activePlaceholders.isEmpty {
+                    partialThinking = PrivacyGuard.restore(partialThinking, placeholders: activePlaceholders)
+                }
             }
             if completed && partialReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 failureText = "模型没有生成可显示的正文。"
                 self.error = failureText
                 completed = false
-                if isCloudDestination {
+                if isCloudDestination && !fellBackToLocal {
                     self.recoveryAction = RecoveryAction(conversationID: id)
+                }
+            }
+            agentStatusText = nil
+            if let trace {
+                let record = trace.finish(
+                    success: completed,
+                    error: failureText,
+                    output: partialReply,
+                    input: userInputForTrace,
+                    targetOverride: fellBackToLocal ? "LOCAL" : nil
+                )
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    await self.experimentStore.add(record)
+                    await self.refreshExperimentRecords()
                 }
             }
             finish(id, localVoice: localVoice, completed: completed,
                    stoppedByUser: stoppedByUser, failure: failureText, summary: summary,
-                   localModel: localModel, localUsage: recordedUsage)
+                   localModel: usedLocalModel, localUsage: recordedUsage)
         }
     }
 
@@ -3138,6 +4029,8 @@ final class ChatStore {
             _ = recordLocalTokenUsage(localUsage, model: localModel, conversationID: id, updateLastTurn: true)
         }
         guard let index = conversationIndex(for: id) else { return }
+        // 本轮用户消息带隐私标记时，回复同样只是本机产物；标记后云端历史不会再带上它。
+        let privacyTurn = data.conversations[index].messages.last { $0.role == .user }?.localPrivacy != nil
         var reply: ChatMessage?
         if !replyText.isEmpty {
             var message = ChatMessage(role: .assistant, text: replyText)
@@ -3148,6 +4041,10 @@ final class ChatStore {
                 message.thinkingProvider = provider
             }
             if localVoice { message.localOnly = true }
+            if privacyTurn {
+                message.localPrivacy = LocalPrivacyNote(kinds: [], rerouted: false,
+                                                       localModelName: localModel?.name)
+            }
             // 失败但保留了半段、或用户主动停止：标记未完成，UI 显示「已停止生成」。
             if !completed || stoppedByUser || failure != nil { message.isComplete = false }
             reply = message
@@ -3158,6 +4055,10 @@ final class ChatStore {
             message.regeneratedFrom = regeneratedFrom
             message.isError = true
             if localVoice { message.localOnly = true }
+            if privacyTurn {
+                message.localPrivacy = LocalPrivacyNote(kinds: [], rerouted: false,
+                                                       localModelName: localModel?.name)
+            }
             reply = message
         }
         guard var reply else { return }
@@ -3549,6 +4450,7 @@ final class ChatStore {
 
     @discardableResult
     func setThoughtLink(idea: String, turns: Int, in id: Conversation.ID) -> Bool {
+        guard Edition.thoughtLinkEnabled else { return false }
         guard let index = conversationIndex(for: id) else { return false }
         guard let state = ThoughtLinkPolicy.create(idea: idea, turns: turns) else {
             error = "请先输入思维连接的引导念头。"
@@ -3561,6 +4463,7 @@ final class ChatStore {
 
     @discardableResult
     func clearThoughtLink(in id: Conversation.ID) -> Bool {
+        guard Edition.thoughtLinkEnabled else { return true }
         guard let index = conversationIndex(for: id) else { return false }
         guard data.conversations[index].thoughtLink != nil else { return true }
         var next = data
@@ -3568,8 +4471,9 @@ final class ChatStore {
         return persist(next)
     }
 
+    /// 竞赛版恒为关闭（`Edition.sparkEnabled`），标准版沿用用户的持久化开关。
     var sparkEnabled: Bool {
-        library.sparkEnabled ?? true
+        Edition.sparkEnabled && (library.sparkEnabled ?? true)
     }
 
     @discardableResult

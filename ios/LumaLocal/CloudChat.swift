@@ -174,6 +174,141 @@ struct CloudChat {
         return request
     }
 
+    /// OpenAI 兼容的单轮智能体请求（含 `tools` 与 `tool` 回传记录）。
+    /// Anthropic 原生协议暂不走原生工具调用，由上层自动回落普通流式对话。
+    func makeAgentRequest(
+        connection: Connection,
+        key: String,
+        round: AgentRound
+    ) throws -> URLRequest {
+        guard connection.kind == .chatCompletions,
+              let endpoint = connection.endpoint,
+              !connection.model.isEmpty,
+              !connection.requiresKey || !key.isEmpty else {
+            throw Failure.invalidConfiguration
+        }
+
+        var wireMessages: [[String: Any]] = []
+        if !round.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            wireMessages.append(["role": "system", "content": round.systemPrompt])
+        }
+        for msg in round.history {
+            wireMessages.append(["role": msg.role, "content": msg.content])
+        }
+        wireMessages.append(["role": "user", "content": round.userMessage])
+
+        for entry in round.transcript {
+            switch entry {
+            case .assistantCalls(let calls):
+                let serialized: [[String: Any]] = calls.map { call in
+                    [
+                        "id": call.id,
+                        "type": "function",
+                        "function": [
+                            "name": call.name,
+                            "arguments": call.argumentsJson.isEmpty ? "{}" : call.argumentsJson
+                        ]
+                    ]
+                }
+                wireMessages.append([
+                    "role": "assistant",
+                    "content": NSNull(),
+                    "tool_calls": serialized
+                ])
+            case .toolResult(let callID, let name, let output):
+                wireMessages.append([
+                    "role": "tool",
+                    "tool_call_id": callID,
+                    "name": name,
+                    "content": output
+                ])
+            }
+        }
+
+        var body: [String: Any] = [
+            "model": connection.model,
+            "stream": false,
+            "messages": wireMessages
+        ]
+        if let temperature = connection.temperature { body["temperature"] = temperature }
+        if let maxTokens = connection.maxTokens { body["max_tokens"] = maxTokens }
+        if let topP = connection.topP { body["top_p"] = topP }
+        if !round.tools.isEmpty {
+            body["tools"] = round.tools.compactMap { spec -> [String: Any]? in
+                guard let schemaData = spec.parametersJsonSchema.data(using: .utf8),
+                      let schemaObj = try? JSONSerialization.jsonObject(with: schemaData) else {
+                    return nil
+                }
+                return [
+                    "type": "function",
+                    "function": [
+                        "name": spec.name,
+                        "description": spec.description,
+                        "parameters": schemaObj
+                    ]
+                ]
+            }
+            body["tool_choice"] = "auto"
+        }
+
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if !key.isEmpty {
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    static func parseAgentResponse(_ data: Data) throws -> AgentRoundResult {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choices = json["choices"] as? [[String: Any]],
+              let message = choices.first?["message"] as? [String: Any] else {
+            throw Failure.invalidResponse
+        }
+        let text = (message["content"] as? String) ?? ""
+        var calls: [ToolCallSpec] = []
+        if let rawCalls = message["tool_calls"] as? [[String: Any]] {
+            for (index, item) in rawCalls.enumerated() {
+                guard let function = item["function"] as? [String: Any],
+                      let name = function["name"] as? String, !name.isEmpty else {
+                    continue
+                }
+                let id = (item["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let arguments = (function["arguments"] as? String) ?? "{}"
+                calls.append(ToolCallSpec(
+                    id: (id?.isEmpty == false ? id! : "call_\(index)"),
+                    name: name,
+                    argumentsJson: arguments
+                ))
+            }
+        }
+        return AgentRoundResult(text: text, toolCalls: calls)
+    }
+
+    func completeAgentRound(
+        connection: Connection,
+        key: String,
+        round: AgentRound
+    ) async throws -> AgentRoundResult {
+        let request = try makeAgentRequest(connection: connection, key: key, round: round)
+        let configuration = makeSessionConfiguration()
+        configuration.timeoutIntervalForRequest = 120
+        let session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw Failure.invalidResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let summary = ChatErrorText.bodySummary(String(decoding: data.prefix(4096), as: UTF8.self), apiKey: key)
+            throw Failure.http(http.statusCode, summary)
+        }
+        return try Self.parseAgentResponse(data)
+    }
+
     private func imageContent(_ image: ImageAttachment, native: Bool) throws -> [String: Any] {
         guard let data = try? Data(contentsOf: attachments.fileURL(filename: image.filename)),
               !data.isEmpty else {

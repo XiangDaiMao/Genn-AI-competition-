@@ -259,8 +259,8 @@ struct Persona: Codable, Identifiable, Hashable, Sendable {
     /// 默认 Luma 不会自动开场，进入空会话时展示欢迎页（P2-2 `ChatWelcome`）。
     static let assistant = Persona(
         id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
-        name: "Luma",
-        instructions: "你是 Luma，一位准确、友好、简洁的助手。按用户当前使用的语言回复。"
+        name: Edition.assistantName,
+        instructions: Edition.assistantInstructions
     )
 
     /// 手工列出的持久字段：`systemPromptOverride` 只在内存里生效，
@@ -449,6 +449,9 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var locationCard: LocationCardPayload?
     /// 续火花互动卡片（Optional 兼容旧 chat.json）。
     var sparkCard: SparkCardPayload?
+    /// 发送前本机隐私检查的结果（Optional 兼容旧 chat.json）。
+    /// 存在即表示这条消息已按「敏感信息不出设备」处理，云端历史必须过滤。
+    var localPrivacy: LocalPrivacyNote?
 
     var failed: Bool { isError == true }
     var stopped: Bool { isComplete == false }
@@ -468,7 +471,7 @@ enum ChatHistory {
     static func forRequest(_ messages: [ChatMessage], cloud: Bool) -> [ChatMessage] {
         let latestUser = messages.last { $0.role == .user }
         return messages.filter { message in
-            if cloud && message.localOnly == true { return false }
+            if cloud && (message.localOnly == true || message.localPrivacy != nil) { return false }
             if message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let keepsCurrentTurnImage = message.role == .user
                     && message.id == latestUser?.id
@@ -478,6 +481,139 @@ enum ChatHistory {
             guard message.role == .assistant else { return true }
             return message.isComplete != false && message.isError != true
         }
+    }
+}
+
+// MARK: - 发送前本机敏感信息检测（隐私策略）
+
+/// 会触发「不上云」的敏感信息种类，顺序与严重度对齐 Android 竞赛版 `PrivacyGuard.SensitiveKind`。
+enum SensitiveInfoKind: String, Codable, CaseIterable, Hashable, Sendable {
+    case idCard, bankCard, apiKey, password, address, phone, email
+
+    /// 中文源文案（界面通过 `l10n.t(title)` 取当前语言）。
+    var title: String {
+        switch self {
+        case .idCard: "身份证号"
+        case .bankCard: "银行卡号"
+        case .apiKey: "API 密钥"
+        case .password: "密码"
+        case .address: "住址"
+        case .phone: "手机号"
+        case .email: "邮箱"
+        }
+    }
+
+    var severity: Int {
+        switch self {
+        case .idCard, .bankCard, .apiKey, .password: 3
+        case .address: 2
+        case .phone, .email: 1
+        }
+    }
+}
+
+/// 一次本机检测的统计结果。
+///
+/// 只保留「命中哪些种类、各几处」，不保留原文片段，避免敏感值被额外复制或写入日志。
+struct SensitiveInfoScan: Equatable, Sendable {
+    var counts: [SensitiveInfoKind: Int] = [:]
+
+    var total: Int { counts.values.reduce(0, +) }
+    var hasSensitive: Bool { total > 0 }
+
+    /// 按 `SensitiveInfoKind.allCases` 的固定顺序返回命中种类。
+    var kinds: [SensitiveInfoKind] {
+        SensitiveInfoKind.allCases.filter { counts[$0, default: 0] > 0 }
+    }
+
+    static let clean = SensitiveInfoScan()
+}
+
+/// 一条用户消息的隐私处理结果（Optional 持久化字段）。
+struct LocalPrivacyNote: Codable, Hashable, Sendable {
+    /// 命中的敏感信息种类。
+    var kinds: [SensitiveInfoKind]
+    /// 原路由是云端、本次自动改用本地模型时为 true。
+    var rerouted: Bool = false
+    /// 实际处理这条消息的本地模型名称。
+    var localModelName: String?
+}
+
+/// 本机（端侧）敏感信息检测。
+///
+/// 设计取舍与 Android 竞赛版 `PrivacyGuard` 一致：
+/// - 确定性正则 + 关键词，不联网、不向云端发送用于判定的内容，便于复现与测试；
+/// - 只识别格式明确的高危形态，宁可漏报也不大面积误伤正常对话；
+/// - 检测结果只用于选路，不做脱敏：命中后整条请求直接改走本地模型。
+enum SensitiveInfoDetector {
+    private struct Rule {
+        let kind: SensitiveInfoKind
+        let regex: NSRegularExpression
+        let group: Int
+    }
+
+    private static let rules: [Rule] = {
+        func make(_ kind: SensitiveInfoKind, _ pattern: String, group: Int = 0,
+                  options: NSRegularExpression.Options = []) -> Rule? {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return nil }
+            return Rule(kind: kind, regex: regex, group: group)
+        }
+        return [
+            make(.idCard, #"(?<![0-9A-Za-z])[1-9]\d{5}(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![0-9A-Za-z])"#),
+            make(.bankCard, #"(?<!\d)62\d{14,17}(?!\d)"#),
+            make(.apiKey, #"\bsk-[A-Za-z0-9_-]{16,}\b|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{20,}\b|\bxai-[A-Za-z0-9]{20,}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}"#),
+            // 密码只命中「密码 / 口令 / password」后面的取值，保留句子其余部分供模型理解上下文。
+            make(.password, #"(?:密码|口令|password|passwd|pwd)\s*[:：=是为]\s*([^\s，,。；;、]{4,})"#,
+                 group: 1, options: [.caseInsensitive]),
+            // 形如「…省XX市XX区XX路 88 号 3 单元」；省 / 自治区可省略（直辖市）。
+            make(.address, #"(?:[\u4e00-\u9fa5]{2,8}(?:省|自治区))?[\u4e00-\u9fa5]{1,8}市[\u4e00-\u9fa5]{1,8}(?:区|县|旗)[\u4e00-\u9fa5]{1,12}(?:路|街|大道|巷|胡同)[\u4e00-\u9fa5A-Za-z0-9 ]{1,15}号(?:[\u4e00-\u9fa5A-Za-z0-9 ]{0,10}(?:小区|花园|公寓|栋|幢|单元|室|楼))?"#),
+            make(.phone, #"(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)"#),
+            make(.email, #"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z])"#),
+        ].compactMap { $0 }
+    }()
+
+    /// 扫描一段文本并返回保留后的命中区间与原文片段（供 `PrivacyGuard` 脱敏复用，不落盘）。
+    static func matches(in text: String) -> [(kind: SensitiveInfoKind, range: NSRange, value: String)] {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        let ns = text as NSString
+        var found: [(kind: SensitiveInfoKind, range: NSRange)] = []
+        for rule in rules {
+            var searchFrom = 0
+            while searchFrom <= ns.length {
+                let window = NSRange(location: searchFrom, length: ns.length - searchFrom)
+                guard let match = rule.regex.firstMatch(in: text, options: [], range: window) else { break }
+                let target = match.range(at: rule.group)
+                if target.location != NSNotFound, target.length > 0 {
+                    found.append((rule.kind, target))
+                }
+                let next = match.range.location + max(match.range.length, 1)
+                if next <= searchFrom { break }
+                searchFrom = next
+            }
+        }
+        // 高严重度优先保留；与已保留区间重叠的低位命中丢弃，避免同一片段被重复计数或占位符嵌套。
+        var kept: [(kind: SensitiveInfoKind, range: NSRange)] = []
+        for candidate in found.sorted(by: {
+            $0.kind.severity != $1.kind.severity
+                ? $0.kind.severity > $1.kind.severity
+                : $0.range.location < $1.range.location
+        }) {
+            if kept.allSatisfy({ NSIntersectionRange($0.range, candidate.range).length == 0 }) {
+                kept.append(candidate)
+            }
+        }
+        return kept
+            .sorted { $0.range.location < $1.range.location }
+            .map { ($0.kind, $0.range, ns.substring(with: $0.range)) }
+    }
+
+    /// 扫描一段文本；命中按出现位置排序，重叠的低严重度命中被丢弃（与 Android 一致）。
+    static func scan(_ text: String) -> SensitiveInfoScan {
+        let kept = matches(in: text)
+        guard !kept.isEmpty else { return .clean }
+        var counts: [SensitiveInfoKind: Int] = [:]
+        for match in kept { counts[match.kind, default: 0] += 1 }
+        return SensitiveInfoScan(counts: counts)
     }
 }
 
@@ -642,6 +778,7 @@ struct Conversation: Codable, Identifiable, Sendable {
 
 enum CloudProviderPreset: String, Codable, CaseIterable, Identifiable, Sendable {
     case openAI = "openai", anthropic, deepSeek = "deepseek", zhipu, moonshot, qwen, doubao
+    case hunyuan, minimax
     case arkAgentPlan = "ark_agent_plan", arkCodingPlan = "ark_coding_plan", ernie, spark, custom
 
     var id: Self { self }
@@ -656,9 +793,21 @@ enum CloudProviderPreset: String, Codable, CaseIterable, Identifiable, Sendable 
             return ("Anthropic (Claude)", "https://api.anthropic.com/v1",
                     ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"])
         case .deepSeek: return ("DeepSeek", "https://api.deepseek.com/v1", ["deepseek-flash", "deepseek-v4-pro"])
-        case .zhipu: return ("智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", ["glm-4-flash"])
-        case .moonshot: return ("Kimi (月之暗面)", "https://api.moonshot.cn/v1", ["moonshot-v1-8k"])
-        case .qwen: return ("通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1", ["qwen-plus"])
+        case .zhipu:
+            return ("智谱 GLM", "https://open.bigmodel.cn/api/paas/v4",
+                    ["glm-5.3", "glm-5.3-flash", "glm-5.2"])
+        case .moonshot:
+            return ("Kimi (月之暗面)", "https://api.moonshot.cn/v1",
+                    ["kimi-k3", "kimi-k2.6", "kimi-k2.7-code-highspeed"])
+        case .qwen:
+            return ("通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                    ["qwen-plus", "qwen4-max", "qwen3.8-max", "qwen3.7-plus", "qwen3.8-flash", "qwen-flash"])
+        case .hunyuan:
+            return ("腾讯混元", "https://api.hunyuan.cloud.tencent.com/v1",
+                    ["hunyuan-a13b", "hunyuan-turbo"])
+        case .minimax:
+            return ("MiniMax", "https://api.minimax.cn/v1",
+                    ["MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.7-highspeed", "MiniMax-M2.5"])
         case .doubao: return ("豆包 (火山方舟)", "https://ark.cn-beijing.volces.com/api/v3", ["doubao-seed-2-1-pro-260915"])
         case .arkAgentPlan: return ("Ark Agent Plan", "https://ark.cn-beijing.volces.com/api/plan/v3", arkModels)
         case .arkCodingPlan:
@@ -837,6 +986,8 @@ struct ChatData: Codable, Sendable {
     var scheduledRoleMessages: [ScheduledRoleMessage]?
     /// 批次 E：朋友圈角色自动点赞策略（IOS-QA-22 §5；Optional 兼容旧数据）。
     var autoRoleLikeSettings: AutoRoleLikeSettings?
+    /// 竞赛版：端云协同与隐私策略设置（随 library 共享；Optional 兼容旧数据）。
+    var edgeCloudSettings: EdgeCloudSettings?
 }
 
 enum MembershipLevel: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -971,7 +1122,7 @@ enum QuickReplies {
         var visible = messages.filter {
             $0.role == .user || ($0.isComplete != false && $0.isError != true)
         }
-        if cloud { visible = visible.filter { $0.localOnly != true } }
+        if cloud { visible = visible.filter { $0.localOnly != true && $0.localPrivacy == nil } }
         return Array(visible.suffix(6))
     }
 
@@ -1036,17 +1187,32 @@ enum PromptComposer {
     static let userName = "用户"
 
     /// Android `PromptComposer.DEFAULT_RULES`：本地规则为空时的回退。
-    static let defaultRules =
-        "You are Luma, a helpful assistant running fully offline. Be accurate and friendly."
+    /// 竞赛版按 `Edition` 切换为通用智能体助手（对齐 Android `COMPETITION_SYSTEM_PROMPT`）。
+    static var defaultRules: String {
+        Edition.isCompetition
+            ? "You are Genn AI, a general-purpose AI assistant. Be accurate, concise and friendly."
+            : "You are Luma, a helpful assistant running fully offline. Be accurate and friendly."
+    }
 
     /// Android `LumaSettings.DEFAULT_SYSTEM_PROMPT`：被视为「未自定义」的旧默认规则。
-    static let androidDefaultSystemPrompt =
-        "You are Luma, a helpful AI assistant running fully offline on the user's phone. " +
-        "Be accurate, concise and friendly. Reply in the same language as the user " +
-        "unless asked otherwise. Use Markdown when it improves readability."
+    /// 竞赛版对齐 Android `COMPETITION_SYSTEM_PROMPT`。
+    static var androidDefaultSystemPrompt: String {
+        Edition.isCompetition
+            ? "You are Genn AI, a general-purpose AI assistant. You may run on the user's device or through a " +
+                "cloud model chosen by the app. Be accurate, concise and friendly; state uncertainty instead of " +
+                "guessing. Reply in the same language as the user unless asked otherwise. " +
+                "Use Markdown when it improves readability."
+            : "You are Luma, a helpful AI assistant running fully offline on the user's phone. " +
+                "Be accurate, concise and friendly. Reply in the same language as the user " +
+                "unless asked otherwise. Use Markdown when it improves readability."
+    }
 
-    /// Android `PromptComposer.buildForCloud` 的云端回退规则（逐字一致）。
-    static let cloudFallbackRules = "你是 Luma，一位准确、友好、简洁的 AI 助手。按用户当前使用的语言回复。"
+    /// Android `PromptComposer.buildForCloud` 的云端回退规则（逐字一致；竞赛版为 Genn AI）。
+    static var cloudFallbackRules: String {
+        Edition.isCompetition
+            ? "你是 Genn AI，一位通用型 AI 助手，准确、简洁、友好；不确定时如实说明。按用户当前使用的语言回复。"
+            : "你是 Luma，一位准确、友好、简洁的 AI 助手。按用户当前使用的语言回复。"
+    }
 
     /// Android `PromptComposer.buildForCloud` 追加的回复原则（逐字一致）。
     static let replyPrinciples = """

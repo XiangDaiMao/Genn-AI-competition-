@@ -36,12 +36,15 @@ struct ChatScreen: View {
     @State private var showingLocationSheet = false
     @State private var showingThoughtLinkSheet = false
     @State private var showingSparkSheet = false
+    @State private var showingRouteEvidence = false
     @State private var preparingModel = false
     @State private var modelPreparationError: String?
     @State private var preparationRetry = 0
     /// 「深度思考 · 已开启」只在开启后短暂提示，避免常驻遮挡消息。
     @State private var showsDeepThinkingBanner = false
     @State private var deepThinkingBannerTask: Task<Void, Never>?
+    /// 敏感信息自动改走本地后的提示条，短暂显示后自动收起。
+    @State private var privacyBannerTask: Task<Void, Never>?
     /// 正文流式输出的触感节流时间（约 9 次/秒，接近连续震动但不炸电池）。
     /// 用 CACurrentMediaTime 避免每个 token 都分配 Date 对象。
     @State private var lastStreamHapticAt: CFTimeInterval = 0
@@ -102,7 +105,35 @@ struct ChatScreen: View {
                         deepThinkingBanner
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    if let thought = store.thoughtLink(for: id) {
+                    if let notice = store.privacyReroute, notice.conversationID == id {
+                        privacyRerouteBanner(notice)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    if Edition.isCompetition,
+                       store.edgeCloudSettings.enabled,
+                       let evidence = store.latestRouteEvidence[id] {
+                        Button {
+                            showingRouteEvidence = true
+                        } label: {
+                            routeEvidenceBanner(evidence)
+                        }
+                        .buttonStyle(.plain)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    if store.generatingFor == id, let status = store.agentStatusText {
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .controlSize(.mini)
+                            Text(status)
+                                .font(.caption2.weight(.medium))
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .modifier(ChatControlSurface(interactive: false))
+                        .accessibilityIdentifier("chat-agent-status-banner")
+                    }
+                    if Edition.thoughtLinkEnabled, let thought = store.thoughtLink(for: id) {
                         thoughtLinkBanner(thought)
                     }
                 }
@@ -146,6 +177,7 @@ struct ChatScreen: View {
             .task {
                 store.enterConversation(id)
                 attachments.append(contentsOf: store.takeSiriDraftImages(for: id))
+                schedulePrivacyBannerDismissal()
             }
             .onChange(of: store.siriDraftImageRevision) { _, _ in
                 attachments.append(contentsOf: store.takeSiriDraftImages(for: id))
@@ -166,7 +198,13 @@ struct ChatScreen: View {
                     }
                 }
             }
-            .onDisappear { deepThinkingBannerTask?.cancel() }
+            .onChange(of: store.privacyReroute) { _, _ in
+                schedulePrivacyBannerDismissal()
+            }
+            .onDisappear {
+                deepThinkingBannerTask?.cancel()
+                privacyBannerTask?.cancel()
+            }
             .toolbar {
                 if !usesIMessageHeader {
                     ToolbarItem(placement: .principal) {
@@ -211,6 +249,39 @@ struct ChatScreen: View {
             .sheet(isPresented: $showingWallpaper) {
                 NavigationStack {
                     ChatWallpaperPicker(showsDoneButton: true)
+                }
+            }
+            .sheet(isPresented: $showingRouteEvidence) {
+                if let evidence = store.latestRouteEvidence[id] {
+                    RouteEvidenceSheet(evidence: evidence)
+                        .presentationDetents([.medium])
+                }
+            }
+            .confirmationDialog(
+                l10n.t("检测到敏感信息"),
+                isPresented: Binding(
+                    get: { store.pendingPrivacyApproval?.conversationID == id },
+                    set: { if !$0 { store.cancelPendingPrivacyApproval() } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button(l10n.t("脱敏后本次上传")) {
+                    store.approvePendingPrivacyUpload()
+                }
+                if store.pendingPrivacyApproval?.hasLocalFallback == true {
+                    Button(l10n.t("改用本地模型")) {
+                        store.useLocalForPendingPrivacy()
+                    }
+                }
+                Button(l10n.t("取消"), role: .cancel) {
+                    store.cancelPendingPrivacyApproval()
+                }
+            } message: {
+                if let kinds = store.pendingPrivacyApproval?.kinds, !kinds.isEmpty {
+                    Text(l10n.format("当前消息包含%@。选择「脱敏后本次上传」将先替换占位符，回复在本地还原。",
+                                     kinds.map { l10n.t($0.title) }.joined(separator: l10n.resolved == .en ? ", " : "、")))
+                } else {
+                    Text(l10n.t("当前对话历史包含敏感信息。是否脱敏后本次上传？"))
                 }
             }
             .sheet(isPresented: $showingContactCard, onDismiss: {
@@ -356,6 +427,89 @@ struct ChatScreen: View {
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.3)) { showsDeepThinkingBanner = false }
         }
+    }
+
+    /// 隐私提示条显示 7 秒后自动收起；切走再回来时重新计时，避免常驻。
+    private func schedulePrivacyBannerDismissal() {
+        privacyBannerTask?.cancel()
+        guard let notice = store.privacyReroute, notice.conversationID == id else { return }
+        privacyBannerTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(7))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.3)) { store.dismissPrivacyReroute() }
+        }
+    }
+
+    /// 「敏感信息已自动改走本地」提示条：说明原因、不上云，可手动收起。
+    private func privacyRerouteBanner(_ notice: ChatStore.PrivacyRerouteNotice) -> some View {
+        let kinds = notice.kinds.map { l10n.t($0.title) }
+            .joined(separator: l10n.resolved == .en ? ", " : "、")
+        return HStack(spacing: 6) {
+            Image(systemName: "lock.shield.fill")
+                .font(.caption2.weight(.semibold))
+            Text(kinds.isEmpty
+                 ? l10n.t("已检测到敏感信息，本条已自动改用本地模型（未上传云端）")
+                 : l10n.format("已检测到%@，本条已自动改用本地模型（未上传云端）", kinds))
+                .font(.caption2.weight(.medium))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Button {
+                store.dismissPrivacyReroute()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(l10n.t("关闭"))
+        }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .modifier(ChatControlSurface(interactive: true))
+        .accessibilityIdentifier("chat-privacy-local-banner")
+    }
+
+    private func routeEvidenceBanner(_ evidence: RouteEvidence) -> some View {
+        let icon: String
+        let tint: Color
+        switch evidence.actual {
+        case .local:
+            icon = "cpu"
+            tint = .green
+        case .cloud:
+            icon = "cloud"
+            tint = .blue
+        case .blocked:
+            icon = "hand.raised.fill"
+            tint = .orange
+        }
+        var parts: [String] = ["\(l10n.t("路由"))：\(l10n.t(evidence.actual.title))"]
+        if let firstReason = evidence.plannedReasons.first {
+            parts.append(l10n.t(firstReason.title))
+        }
+        if evidence.sensitiveRedacted > 0 {
+            parts.append(l10n.format("已脱敏 %d 处", evidence.sensitiveRedacted))
+        }
+        if evidence.fallbackUsed {
+            parts.append(l10n.t("已回退本地"))
+        }
+        return HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(tint)
+            Text(parts.joined(separator: " · "))
+                .font(.caption2.weight(.medium))
+                .lineLimit(1)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .modifier(ChatControlSurface(interactive: true))
+        .accessibilityIdentifier("chat-route-evidence-banner")
     }
 
     /// 正文流式输出时的高频轻触：约 9 次/秒，视觉上接近持续震动。
@@ -871,7 +1025,10 @@ struct ChatScreen: View {
             .accessibilityIdentifier("chat-avatar-style-menu")
             Button(l10n.t("聊天背景"), systemImage: "photo") { showingWallpaper = true }
                 .accessibilityIdentifier("chat-wallpaper")
-            Button(l10n.t("悄悄话"), systemImage: "envelope") { showingWhispers = true }
+            // 竞赛版隐藏「悄悄话」入口（Edition.whispersEnabled），页面与数据保留。
+            if Edition.whispersEnabled {
+                Button(l10n.t("悄悄话"), systemImage: "envelope") { showingWhispers = true }
+            }
             Button(l10n.t("定时消息"), systemImage: "clock") {
                 showingScheduledMessages = true
             }
@@ -1513,8 +1670,11 @@ private struct ChatContactCard: View {
                         HStack(spacing: 10) {
                             iMessageActionTile(l10n.t("信息"), symbol: "bubble.left.fill") { dismiss() }
                             iMessageActionTile(l10n.t("通话"), symbol: "phone.fill", perform: onCall)
-                            iMessageActionTile(l10n.t("手机"), symbol: "iphone") { showingVirtualPhone = true }
-                                .accessibilityIdentifier("contact-virtual-phone")
+                            // 竞赛版隐藏「TA 的手机」入口（Edition.virtualPhoneEnabled），页面与数据保留。
+                            if Edition.virtualPhoneEnabled {
+                                iMessageActionTile(l10n.t("手机"), symbol: "iphone") { showingVirtualPhone = true }
+                                    .accessibilityIdentifier("contact-virtual-phone")
+                            }
                             iMessageActionTile(l10n.t("音色"), symbol: "waveform") { showingVoiceCustomizer = true }
                                 .accessibilityIdentifier("contact-voice-timbre")
                         }
@@ -1556,18 +1716,20 @@ private struct ChatContactCard: View {
                     }
                     .foregroundStyle(.primary)
 
-                    Button {
-                        showingVirtualPhone = true
-                    } label: {
-                        HStack {
-                            Label(l10n.t("TA 的手机"), systemImage: "iphone")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                    if Edition.virtualPhoneEnabled {
+                        Button {
+                            showingVirtualPhone = true
+                        } label: {
+                            HStack {
+                                Label(l10n.t("TA 的手机"), systemImage: "iphone")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
                         }
+                        .foregroundStyle(.primary)
                     }
-                    .foregroundStyle(.primary)
                 }
 
                 if let conversation {

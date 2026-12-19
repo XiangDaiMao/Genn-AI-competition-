@@ -93,6 +93,7 @@ struct LumaLocalApp: App {
                 .onChange(of: theme.accentTint) { _, _ in theme.persist() }
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active {
+                        store.handleSceneDidBecomeActive()
                         // Re-push the Watch inbox whenever the app comes back, so the
                         // Watch never waits for the next chat change to sync.
                         watchSync.bind(store)
@@ -106,10 +107,25 @@ struct LumaLocalApp: App {
                         }
                     } else if phase == .background && store.generatingFor == nil &&
                                 !VoiceCallKitCoordinator.shared.hasCall {
-                        // Keep the selected local reply model prepared during an active
-                        // CallKit AI conversation, even while the phone is on the Home Screen.
-                        Task { await store.discardPreparedModels() }
+                        if store.edgeCloudSettings.enabled {
+                            store.handleSceneDidEnterBackground()
+                        } else {
+                            // Keep the selected local reply model prepared during an active
+                            // CallKit AI conversation, even while the phone is on the Home Screen.
+                            Task { await store.discardPreparedModels() }
+                        }
                     }
+                }
+                .alert(
+                    language.t("上次本地模型加载未正常结束"),
+                    isPresented: Binding(
+                        get: { store.lastInterruptedLoad != nil },
+                        set: { if !$0 { store.dismissInterruptedLoad() } }
+                    )
+                ) {
+                    Button(language.t("知道了"), role: .cancel) { store.dismissInterruptedLoad() }
+                } message: {
+                    Text(language.t("检测到上次加载本地模型时进程被系统中止。你可以重试加载，或换用更小的模型。"))
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                     if !VoiceCallKitCoordinator.shared.hasCall {
@@ -202,15 +218,18 @@ struct LumaTabs: View {
             NavigationStack {
                 PersonasScreen(store: store)
             }
-            .tabItem { Label(l10n.t("角色"), systemImage: "person") }
+            .tabItem { Label(l10n.t(Edition.rolesTabTitle), systemImage: "person") }
             .tag(Tab.personas)
 
-            NavigationStack {
-                MomentsScreen(moments: moments, store: store, identity: identities.activeIdentity)
-                    .id(store.activeIdentityID)
+            // 竞赛版隐藏朋友圈入口；MomentsScreen 与数据保留（Edition.momentsEnabled）。
+            if Edition.momentsEnabled {
+                NavigationStack {
+                    MomentsScreen(moments: moments, store: store, identity: identities.activeIdentity)
+                        .id(store.activeIdentityID)
+                }
+                .tabItem { Label(l10n.t("朋友圈"), systemImage: "photo") }
+                .tag(Tab.moments)
             }
-            .tabItem { Label(l10n.t("朋友圈"), systemImage: "photo") }
-            .tag(Tab.moments)
 
             NavigationStack {
                 profile
@@ -384,10 +403,13 @@ struct LumaTabs: View {
                 .accessibilityLabel(l10n.t("切换身份"))
                 .accessibilityIdentifier("profile-identity")
 
-                NavigationLink {
-                    MembershipScreen(store: store)
-                } label: {
-                    Label("\(l10n.t("会员中心")) · \(l10n.t(store.membershipLevel.title))", systemImage: "sparkle")
+                // 竞赛版隐藏会员中心入口（Edition.membershipEnabled），会员逻辑与数据保留。
+                if Edition.membershipEnabled {
+                    NavigationLink {
+                        MembershipScreen(store: store)
+                    } label: {
+                        Label("\(l10n.t("会员中心")) · \(l10n.t(store.membershipLevel.title))", systemImage: "sparkle")
+                    }
                 }
             }
             .listRowBackground(LumaListSurface())
@@ -436,21 +458,24 @@ struct LumaTabs: View {
                 }
                 .accessibilityIdentifier("profile-settings")
 
-                NavigationLink {
-                    StoryWorldsScreen(store: store, identityID: identities.activeIdentityID)
-                        .id(identities.activeIdentityID)
-                } label: {
-                    Label(l10n.t("世界观"), systemImage: "globe")
-                }
-                .accessibilityIdentifier("profile-worlds")
+                // 竞赛版隐藏世界观与导入入口；「记忆」属于长期记忆能力，两版均保留。
+                if Edition.storyWorldsEnabled {
+                    NavigationLink {
+                        StoryWorldsScreen(store: store, identityID: identities.activeIdentityID)
+                            .id(identities.activeIdentityID)
+                    } label: {
+                        Label(l10n.t("世界观"), systemImage: "globe")
+                    }
+                    .accessibilityIdentifier("profile-worlds")
 
-                NavigationLink {
-                    WorldQRImportScreen(store: store, identityID: identities.activeIdentityID)
-                        .id(identities.activeIdentityID)
-                } label: {
-                    Label(l10n.t("导入世界观"), systemImage: "qrcode.viewfinder")
+                    NavigationLink {
+                        WorldQRImportScreen(store: store, identityID: identities.activeIdentityID)
+                            .id(identities.activeIdentityID)
+                    } label: {
+                        Label(l10n.t("导入世界观"), systemImage: "qrcode.viewfinder")
+                    }
+                    .accessibilityIdentifier("profile-import-world")
                 }
-                .accessibilityIdentifier("profile-import-world")
 
                 NavigationLink {
                     ChatMigrationScreen(store: store, moments: moments, identity: identities.activeIdentity)
@@ -492,6 +517,14 @@ struct LumaTabs: View {
                     .accessibilityIdentifier("settings-language")
             }
             Section(l10n.t("模型与设置")) {
+                if Edition.isCompetition {
+                    NavigationLink {
+                        EdgeCloudSettingsScreen(store: store)
+                    } label: {
+                        Label(l10n.t("端云协同与隐私"), systemImage: "lock.shield")
+                    }
+                    .accessibilityIdentifier("settings-edge-cloud")
+                }
                 NavigationLink {
                     LocalModelsScreen(store: store)
                 } label: {
@@ -517,12 +550,15 @@ struct LumaTabs: View {
                 } label: {
                     Label(l10n.t("语音模型"), systemImage: "waveform")
                 }
-                NavigationLink {
-                    IncomingCallSettingsScreen(store: store)
-                } label: {
-                    Label(l10n.t("AI 主动来电"), systemImage: "phone.badge.waveform")
+                // 竞赛版隐藏 AI 主动来电入口（Edition.incomingCallsEnabled）。
+                if Edition.incomingCallsEnabled {
+                    NavigationLink {
+                        IncomingCallSettingsScreen(store: store)
+                    } label: {
+                        Label(l10n.t("AI 主动来电"), systemImage: "phone.badge.waveform")
+                    }
+                    .accessibilityIdentifier("settings-incoming-call")
                 }
-                .accessibilityIdentifier("settings-incoming-call")
                 NavigationLink {
                     ChatMigrationScreen(store: store, moments: moments, identity: identities.activeIdentity)
                 } label: {
@@ -536,11 +572,14 @@ struct LumaTabs: View {
                 }
             }
             Section {
-                Toggle(l10n.t("显示首页占卜入口"), isOn: Binding(
-                    get: { !hideDivination },
-                    set: { hideDivination = !$0 }
-                ))
-                .accessibilityIdentifier("settings-show-divination")
+                // 竞赛版隐藏占卜入口及其设置开关（Edition.divinationEnabled）。
+                if Edition.divinationEnabled {
+                    Toggle(l10n.t("显示首页占卜入口"), isOn: Binding(
+                        get: { !hideDivination },
+                        set: { hideDivination = !$0 }
+                    ))
+                    .accessibilityIdentifier("settings-show-divination")
+                }
                 Toggle(l10n.t("启用「帮助我回复」"), isOn: Binding(
                     get: { store.replyAssistSettings.enabled },
                     set: { enabled in
@@ -572,27 +611,33 @@ struct LumaTabs: View {
                         .accessibilityIdentifier("settings-reply-assist-cloud")
                     }
                 }
-                Toggle(l10n.t("启用「续火花」互动"), isOn: Binding(
-                    get: { store.sparkEnabled },
-                    set: { _ = store.setSparkEnabled($0) }
-                ))
-                .accessibilityIdentifier("settings-spark-enabled")
-                if store.sparkEnabled {
-                    Toggle(l10n.t("显示火花连续天数提醒"), isOn: Binding(
-                        get: { store.sparkReminderEnabled },
-                        set: { _ = store.setSparkReminderEnabled($0) }
+                // 竞赛版隐藏「续火花」设置项（Edition.sparkEnabled）。
+                if Edition.sparkEnabled {
+                    Toggle(l10n.t("启用「续火花」互动"), isOn: Binding(
+                        get: { store.sparkEnabled },
+                        set: { _ = store.setSparkEnabled($0) }
                     ))
-                    .accessibilityIdentifier("settings-spark-reminder")
+                    .accessibilityIdentifier("settings-spark-enabled")
+                    if store.sparkEnabled {
+                        Toggle(l10n.t("显示火花连续天数提醒"), isOn: Binding(
+                            get: { store.sparkReminderEnabled },
+                            set: { _ = store.setSparkReminderEnabled($0) }
+                        ))
+                        .accessibilityIdentifier("settings-spark-reminder")
+                    }
                 }
-                Stepper(
-                    l10n.format("思维连接默认轮数：%d 轮", store.defaultThoughtLinkTurns),
-                    value: Binding(
-                        get: { store.defaultThoughtLinkTurns },
-                        set: { _ = store.setDefaultThoughtLinkTurns($0) }
-                    ),
-                    in: ThoughtLinkPolicy.minTurns...ThoughtLinkPolicy.maxTurns
-                )
-                .accessibilityIdentifier("settings-thought-link-turns")
+                // 竞赛版隐藏思维连接默认轮数设置（Edition.thoughtLinkEnabled）。
+                if Edition.thoughtLinkEnabled {
+                    Stepper(
+                        l10n.format("思维连接默认轮数：%d 轮", store.defaultThoughtLinkTurns),
+                        value: Binding(
+                            get: { store.defaultThoughtLinkTurns },
+                            set: { _ = store.setDefaultThoughtLinkTurns($0) }
+                        ),
+                        in: ThoughtLinkPolicy.minTurns...ThoughtLinkPolicy.maxTurns
+                    )
+                    .accessibilityIdentifier("settings-thought-link-turns")
+                }
             } header: {
                 Text(l10n.t("「帮助我回复」与互动"))
             } footer: {
@@ -624,36 +669,42 @@ struct LumaTabs: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("settings-appearance-segmented")
 
-                Toggle(l10n.t("启用角色自动点赞"), isOn: Binding(
-                    get: { store.autoRoleLikeSettings.enabled },
-                    set: { enabled in
-                        var s = store.autoRoleLikeSettings
-                        s.enabled = enabled
-                        _ = store.setAutoRoleLikeSettings(s)
-                    }
-                ))
-                .accessibilityIdentifier("settings-auto-role-likes")
+                // 竞赛版隐藏朋友圈角色自动点赞设置（Edition.momentsEnabled）。
+                if Edition.momentsEnabled {
+                    Toggle(l10n.t("启用角色自动点赞"), isOn: Binding(
+                        get: { store.autoRoleLikeSettings.enabled },
+                        set: { enabled in
+                            var s = store.autoRoleLikeSettings
+                            s.enabled = enabled
+                            _ = store.setAutoRoleLikeSettings(s)
+                        }
+                    ))
+                    .accessibilityIdentifier("settings-auto-role-likes")
 
-                if store.autoRoleLikeSettings.enabled {
-                    Stepper(
-                        l10n.format("单条最多点赞角色数：%d", store.autoRoleLikeSettings.maxLikesPerPost),
-                        value: Binding(
-                            get: { store.autoRoleLikeSettings.maxLikesPerPost },
-                            set: { limit in
-                                var s = store.autoRoleLikeSettings
-                                s.maxLikesPerPost = limit
-                                _ = store.setAutoRoleLikeSettings(s)
-                            }
-                        ),
-                        in: 1...6
-                    )
+                    if store.autoRoleLikeSettings.enabled {
+                        Stepper(
+                            l10n.format("单条最多点赞角色数：%d", store.autoRoleLikeSettings.maxLikesPerPost),
+                            value: Binding(
+                                get: { store.autoRoleLikeSettings.maxLikesPerPost },
+                                set: { limit in
+                                    var s = store.autoRoleLikeSettings
+                                    s.maxLikesPerPost = limit
+                                    _ = store.setAutoRoleLikeSettings(s)
+                                }
+                            ),
+                            in: 1...6
+                        )
+                    }
                 }
             } header: {
                 Text(l10n.t("外观与身份"))
             } footer: {
-                Text(l10n.t("支持独立切换深浅外观、当前/默认身份及朋友圈角色自动点赞上限（1～6 个角色）。"))
+                Text(l10n.t(Edition.momentsEnabled
+                    ? "支持独立切换深浅外观、当前/默认身份及朋友圈角色自动点赞上限（1～6 个角色）。"
+                    : "支持独立切换深浅外观与当前身份。"))
             }
-            if UIDevice.current.userInterfaceIdiom == .phone {
+            // 竞赛版 target 不内嵌 Apple Watch 配套端，隐藏手表同步设置。
+            if UIDevice.current.userInterfaceIdiom == .phone && !Edition.isCompetition {
                 Section {
                     Toggle(l10n.t("同步会话到 Apple Watch"), isOn: $watchInboxEnabled)
                         .accessibilityIdentifier("watch-inbox-enabled")
@@ -886,8 +937,10 @@ private struct AppearancePicker: View {
                         Label(l10n.t("聊天背景"), systemImage: "photo")
                     }
                     .accessibilityIdentifier("appearance-chat-wallpaper")
-                    Toggle(l10n.t("隐藏首页占卜入口"), isOn: $hideDivination)
-                        .accessibilityIdentifier("settings-hide-divination")
+                    if Edition.divinationEnabled {
+                        Toggle(l10n.t("隐藏首页占卜入口"), isOn: $hideDivination)
+                            .accessibilityIdentifier("settings-hide-divination")
+                    }
                 }
                 Section(l10n.t("强调色")) {
                     ForEach(AccentTint.allCases) { tint in

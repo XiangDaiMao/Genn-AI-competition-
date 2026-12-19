@@ -128,15 +128,15 @@ struct ChatComposer: View {
                 AttachmentPicker(attachments: $attachments, isImporting: $importingAttachments) {
                     Button(l10n.t("粘贴图片"), systemImage: "doc.on.clipboard") { pasteImage() }
                         .accessibilityIdentifier("paste-attachment")
-                    if let onOpenLocation {
+                    if Edition.locationCardEnabled, let onOpenLocation {
                         Button(l10n.t("位置"), systemImage: "mappin.and.ellipse") { onOpenLocation() }
                             .accessibilityIdentifier("composer-location")
                     }
-                    if let onOpenThoughtLink {
+                    if Edition.thoughtLinkEnabled, let onOpenThoughtLink {
                         Button(l10n.t("思维连接"), systemImage: "brain.head.profile") { onOpenThoughtLink() }
                             .accessibilityIdentifier("composer-thought-link")
                     }
-                    if sparkEnabled, let onOpenSpark {
+                    if Edition.sparkEnabled, sparkEnabled, let onOpenSpark {
                         Button(l10n.t("续火花"), systemImage: "flame") { onOpenSpark() }
                             .accessibilityIdentifier("composer-spark")
                     }

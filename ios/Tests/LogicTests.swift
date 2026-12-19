@@ -76,6 +76,36 @@ struct LogicTests {
             try assertTrue(wire?.count == 2 && wire?.last?["content"] == "新的文字消息", "仅允许本轮文字发送")
         }
 
+        suite.run("发送前本机检测：敏感信息命中且云端历史剔除") {
+            let cases: [(String, SensitiveInfoKind)] = [
+                ("我的身份证是11010519491231002X", .idCard),
+                ("卡号 6222020200112233445", .bankCard),
+                ("邮箱 test.user@example.com", .email),
+                ("手机 13800001234", .phone),
+                ("地址：北京市朝阳区建国路88号", .address),
+                ("密码：Abc12345", .password),
+                ("key 是 sk-1234567890abcdefABCDEF", .apiKey),
+            ]
+            for (text, kind) in cases {
+                let scan = SensitiveInfoDetector.scan(text)
+                try assertTrue(scan.kinds.contains(kind), "应识别 \(kind.rawValue)：\(text)")
+            }
+            try assertTrue(!SensitiveInfoDetector.scan("今天天气不错，帮我把这段话润色一下").hasSensitive,
+                           "普通文本不误判")
+            let note = LocalPrivacyNote(kinds: [.phone], rerouted: true, localModelName: "SmolLM2 135M")
+            let marked = ChatMessage(role: .user, text: "我的手机号是13800001234", localPrivacy: note)
+            let localReply = ChatMessage(role: .assistant, text: "收到 13800001234",
+                                         localPrivacy: LocalPrivacyNote(kinds: []))
+            let cloudHistory = ChatHistory.forRequest(
+                [marked, localReply, ChatMessage(role: .user, text: "新消息")],
+                cloud: true
+            )
+            try assertTrue(cloudHistory.count == 1 && cloudHistory[0].text == "新消息",
+                           "带隐私标记的用户消息与本地回复都不得进入云端历史")
+            try assertTrue(ChatHistory.forRequest([marked, localReply], cloud: false).count == 2,
+                           "本地历史保留隐私消息")
+        }
+
         suite.run("Android 服务商预设按各自协议编码") {
             let role = samplePersona()
             let message = [ChatMessage(role: .user, text: "hello")]
@@ -2778,6 +2808,276 @@ struct LogicTests {
             let compact = ChatWallpaperSettings(style: .luma, avatarStyle: .compact)
             try assertTrue(ChatWallpaperSettings.decode(compact.encoded()).avatarStyle == .compact,
                            "极简无头像样式可持久往返")
+        }
+
+        suite.run("端云协同路由：可用性、硬约束、隐私、网络、复杂度与回退") {
+            let readyEnv = RouteEnvironment(
+                network: .good, availableMemoryMb: 4_096, localModelMb: 512,
+                localModelReady: true, cloudReady: true
+            )
+            let localOnlyEnv = RouteEnvironment(
+                network: .offline, availableMemoryMb: 4_096, localModelMb: 512,
+                localModelReady: true, cloudReady: false
+            )
+            let lowMemEnv = RouteEnvironment(
+                network: .good, availableMemoryMb: 800, localModelMb: 512,
+                localModelReady: true, cloudReady: true
+            )
+            try assertTrue(lowMemEnv.requiredMemoryMb == 512 + 128 + 512, "内存公式与 Android 一致")
+            try assertTrue(!lowMemEnv.localAvailable, "可用内存不足时本地不可用")
+
+            let sensitiveScan = PrivacyGuard.scan("请记住我的手机号 13800138000")
+            try assertTrue(sensitiveScan.hasSensitive, "应识别手机号")
+
+            // 1. 敏感 + 本地优先 → 走本地且不允许静默回退
+            let localFirst = EdgeCloudRouter.decide(
+                task: TaskProfile(input: "分析这段代码"),
+                env: readyEnv, mode: .auto, policy: .localFirst, scan: sensitiveScan
+            )
+            try assertTrue(localFirst.target == .local && localFirst.reasons == [.privacyLocalFirst] && !localFirst.allowFallback,
+                           "本地优先命中敏感信息必须走本地")
+
+            // 2. 敏感 + 禁止外传 + 无本地 → 拦截
+            let forbidden = EdgeCloudRouter.decide(
+                task: TaskProfile(input: "帮我整理"),
+                env: lowMemEnv, mode: .auto, policy: .localOnly, scan: sensitiveScan
+            )
+            try assertTrue(forbidden.isBlocked && forbidden.reasons.contains(.privacyForbidsCloud),
+                           "禁止外传且本地不可用时必须拦截")
+
+            // 3. 敏感 + 每次询问 + 必须上云 → 需授权且禁用回退
+            let ask = EdgeCloudRouter.decide(
+                task: TaskProfile(input: "帮我分析"),
+                env: lowMemEnv, mode: .auto, policy: .ask, scan: sensitiveScan
+            )
+            try assertTrue(ask.useCloud && ask.redactBeforeUpload && ask.needsUserApproval && !ask.allowFallback,
+                           "每次询问上云必须标记 needsUserApproval")
+
+            // 4. 简单任务 → 本地；离线 → 本地；无云端 → 本地
+            let simple = EdgeCloudRouter.decide(
+                task: TaskProfile(input: "你好"),
+                env: readyEnv, mode: .auto, policy: .localFirst, scan: .clean
+            )
+            try assertTrue(simple.target == .local && simple.reasons == [.taskSimple], "简单任务应优先本地")
+
+            let offline = EdgeCloudRouter.decide(
+                task: TaskProfile(input: "写一段分析"),
+                env: localOnlyEnv, mode: .auto, policy: .localFirst, scan: .clean
+            )
+            try assertTrue(offline.target == .local, "离线且有本地模型时应走本地")
+
+            // 5. 复杂任务（含工具、长度、深度词与多个关键词）→ 云端
+            let complex = EdgeCloudRouter.decide(
+                task: TaskProfile(input: "请详细分析：" + String(repeating: "代码算法分析推导调试证明对比优化实现 ", count: 60), needsTools: true),
+                env: readyEnv, mode: .auto, policy: .redact, scan: sensitiveScan
+            )
+            try assertTrue(complex.useCloud && complex.redactBeforeUpload && complex.reasons == [.taskComplex],
+                           "高复杂度任务应走云端且敏感时脱敏")
+        }
+
+        suite.run("隐私脱敏与还原：跨文本连续编号、无泄露及长短占位符防冲突") {
+            let texts = [
+                "系统提示无敏感内容",
+                "联系 13800138000 和 alice@example.com，以及 13900139000",
+                "备用号码：" + (1...9).map { "1370000000\($0)" }.joined(separator: "、")
+            ]
+            let batch = PrivacyGuard.redactAll(texts)
+            try assertTrue(!batch.texts[1].contains("13800138000"), "脱敏后不得残留手机号")
+            try assertTrue(!batch.texts[1].contains("alice@example.com"), "脱敏后不得残留邮箱")
+            try assertTrue(batch.placeholders["[手机号1]"] == "13800138000", "首条手机号应编号为 1")
+            try assertTrue(batch.placeholders["[手机号11]"] == "13700000009", "跨文本编号应连续到 11")
+            let restored = PrivacyGuard.restore("已核对 [手机号1] 和 [手机号11] 与 [邮箱1]", placeholders: batch.placeholders)
+            try assertTrue(restored == "已核对 13800138000 和 13700000009 与 alice@example.com",
+                           "还原不应发生 [手机号1] 截断 [手机号11]")
+        }
+
+        suite.run("端云设置、路由凭证与三场景演示") {
+            let encoded = try JSONEncoder().encode(EdgeCloudSettings(enabled: true, mode: .localPreferred, privacy: .redact, fallbackEnabled: false, costSensitive: true))
+            let decoded = try JSONDecoder().decode(EdgeCloudSettings.self, from: encoded)
+            try assertTrue(decoded.enabled && decoded.mode == .localPreferred && decoded.privacy == .redact && !decoded.fallbackEnabled && decoded.costSensitive,
+                           "EdgeCloudSettings 往返序列化一致")
+
+            let legacy = try JSONDecoder().decode(EdgeCloudSettings.self, from: Data(#"{}"#.utf8))
+            try assertTrue(legacy == EdgeCloudSettings.defaultForEdition, "缺省 JSON 回退到当前版本默认值")
+
+            let blockedEvidence = RouteEvidence.resolve(
+                planned: .blocked(.privacyForbidsCloud),
+                sensitiveFound: 1, cloudAttempted: false, cloudCharsSent: 120, sensitiveRedacted: 0, fallbackUsed: false
+            )
+            try assertTrue(blockedEvidence.actual == .blocked && blockedEvidence.cloudCharsSent == 0,
+                           "被拦截凭证强制 cloudCharsSent == 0")
+
+            let fallbackEvidence = RouteEvidence.resolve(
+                planned: RouteDecision(target: .cloud, reasons: [.defaultCloud], redactBeforeUpload: false, needsUserApproval: false, allowFallback: true),
+                sensitiveFound: 0, cloudAttempted: true, cloudCharsSent: 50, sensitiveRedacted: 0, fallbackUsed: true
+            )
+            try assertTrue(fallbackEvidence.actual == .local && fallbackEvidence.fallbackUsed,
+                           "云端失败回退后 actual 应记为 LOCAL")
+
+            let demo = CompetitionDemo.run()
+            try assertTrue(demo.count == 3, "三场景演示应返回 3 条结果")
+            try assertTrue(demo[0].decision.target == .local && !demo[0].cloudEgress, "离线本地场景不出云")
+            try assertTrue(demo[1].decision.target == .cloud && demo[1].cloudEgress, "普通联网云端场景出云")
+            try assertTrue(demo[2].decision.target == .blocked && !demo[2].cloudEgress && demo[2].sensitiveFound >= 1,
+                           "敏感离线场景应被拦截且检出敏感信息")
+        }
+
+        suite.run("国产模型预设与端侧 GGUF 目录完整性") {
+            try assertTrue(CloudProviderPreset.hunyuan.defaults.baseURL == "https://api.hunyuan.cloud.tencent.com/v1",
+                           "腾讯混元预设地址对齐 models.md")
+            try assertTrue(CloudProviderPreset.minimax.defaults.models.first == "MiniMax-M3",
+                           "MiniMax 默认模型对齐 models.md")
+            try assertTrue(CloudProviderPreset.zhipu.defaults.models.contains("glm-5.3"),
+                           "智谱预设应包含 glm-5.3")
+            try assertTrue(CloudProviderPreset.moonshot.defaults.models.contains("kimi-k3"),
+                           "Kimi 预设应包含 kimi-k3")
+            try assertTrue(CloudProviderPreset.qwen.defaults.models.contains("qwen4-max"),
+                           "通义千问预设应包含 qwen4-max")
+
+            guard let qwen35 = CatalogModel.entries.first(where: { $0.id == "qwen35-0.8b-q4km" }),
+                  let minicpm = CatalogModel.entries.first(where: { $0.id == "minicpm5-1b-q4km" }) else {
+                throw TestFailure("缺少国产端侧 GGUF 目录项")
+            }
+            try assertTrue(qwen35.byteCount == 532_517_120 && qwen35.downloadSources(preferred: .huggingFace) == [.modelScope],
+                           "Qwen3.5-0.8B 大小与源限制对齐 models.md")
+            try assertTrue(minicpm.byteCount == 688_065_920 && minicpm.downloadSources(preferred: .mirror) == [.modelScope],
+                           "MiniCPM5-1B 大小与源限制对齐 models.md")
+        }
+
+        suite.run("实验系统：JSONL 往返、30 列 CSV、指标统计与对照任务集") {
+            final class FakeClock: @unchecked Sendable {
+                var value: Int64 = 1_000
+                func next(_ delta: Int64) -> Int64 { value += delta; return value }
+            }
+            let clock = FakeClock()
+            let trace = GenerationTrace(
+                meta: GenerationMeta(
+                    target: "CLOUD", reasons: ["TASK_COMPLEX"], mode: "AUTO",
+                    privacyPolicy: "REDACT", model: "deepseek-flash", provider: "deepseek",
+                    complexity: 70, inputChars: 20, sensitiveFound: 1, agent: "cloud_tools",
+                    taskId: "study-math", arm: "AUTO",
+                    priceInCnyPerMTok: 1.0, priceOutCnyPerMTok: 2.0
+                ),
+                clock: { clock.next(100) },
+                memoryKb: { 204_800 }
+            )
+            trace.cloudCharsSent = 32
+            trace.sensitiveRedacted = 1
+            trace.onText("答案是 ")
+            trace.onText("391，因为 7 + 32*12 = 391。")
+            trace.onTool(ok: true)
+            trace.onTool(ok: false)
+            let record = trace.finish(
+                success: true,
+                error: "line1, \"quoted\"",
+                output: "答案是 391，因为 7 + 32*12 = 391。",
+                input: "求第 33 项",
+                requiredAny: ["391"]
+            )
+            try assertTrue(record.passed && record.toolCalls == 2 && record.toolFailures == 1,
+                           "通过性检查与工具计数准确")
+            try assertTrue(record.firstTokenMs == 100 && record.peakPssKb == 204_800,
+                           "首 Token 与内存峰值采集准确")
+            try assertTrue(record.tokensPerSecond != nil && record.estimatedCostCny != nil,
+                           "应算出 TPS 与云端费用估算")
+
+            guard let line = record.encodeLine(), let decoded = GenerationRecord.decodeLine(line) else {
+                throw TestFailure("JSONL 往返失败")
+            }
+            try assertTrue(decoded == record, "GenerationRecord JSONL 编解码一致")
+
+            let csv = MetricsCsv.encode([record])
+            try assertTrue(csv.hasPrefix("\u{FEFF}"), "CSV 应带 UTF-8 BOM")
+            try assertTrue(MetricsCsv.headers.count == 30, "CSV 固定 30 列对齐 Android")
+            try assertTrue(csv.contains("\"line1, \"\"quoted\"\"\""), "RFC 4180 转义应生效")
+
+            let stats = MetricsStats.summarize([record])
+            try assertTrue(stats.count == 1 && stats[0].passedCount == 1, "汇总统计正确")
+            let rates = MetricsStats.passRateByArm([record])
+            try assertTrue(rates["AUTO"] == 1.0, "分组通过率计算正确")
+            try assertTrue(ExperimentTasks.all.count == 10 && ExperimentTasks.defaultArms.count == 3,
+                           "内置对照实验固定 10 任务 × 3 分组")
+        }
+
+        suite.run("智能体工具、多智能体编排与文本协议解析") {
+            let val = try MathExpression.evaluate("(3 + 2) * 2^3 - sqrt(16)")
+            try assertTrue(MathExpression.format(val) == "36", "表达式求值应为 36")
+            try assertTrue(MathExpression.format(try MathExpression.evaluate("0.1")) == "0.1", "去掉多余尾零")
+            var divZeroFailed = false
+            do { _ = try MathExpression.evaluate("1 / 0") } catch { divZeroFailed = true }
+            try assertTrue(divZeroFailed, "除零必须报错")
+
+            let hits = KeywordSearch.rank(
+                query: "端云协同 隐私",
+                documents: [("user", "我们需要端云协同来保护隐私"), ("assistant", "今天天气不错")],
+                limit: 3
+            )
+            try assertTrue(hits.count == 1 && hits[0].snippet.contains("端云协同"), "关键词检索应命中中文二元组")
+
+            try assertTrue(TaskClassifier.classify("这段 Python 代码报错了，帮我调试") == .coding, "分类为编程")
+            try assertTrue(TaskClassifier.classify("请总结这份合同的原文条款") == .document, "分类为文档")
+            try assertTrue(ReviewVerdict.parse("PASS").passed, "PASS 应通过")
+            let revised = ReviewVerdict.parse("REVISE：缺少复杂度分析；请补充例子")
+            try assertTrue(!revised.passed && revised.issues.contains("缺少复杂度分析"), "应识别中文冒号 REVISE：")
+
+            let parsed = TextProtocolToolParser.parse(
+                "先算一下<tool_call>{\"name\":\"calculator\",\"arguments\":{\"expression\":\"6*7\"}}</tool_call>完成"
+            )
+            try assertTrue(parsed.calls.count == 1 && parsed.calls[0].name == "calculator" && parsed.visible == "先算一下完成",
+                           "文本协议应提取工具调用并剥离块")
+            let unclosed = TextProtocolToolParser.parse("半截<tool_call>{\"name\":\"calculator\"")
+            try assertTrue(unclosed.calls.isEmpty && unclosed.visible.contains("<tool_call>"),
+                           "未闭合块按普通文本处理")
+            let unquoted = TextProtocolToolParser.parse("<tool_call>{name:\"calculator\"}</tool_call>")
+            try assertTrue(unquoted.calls.isEmpty, "未加引号的 name 必须拒绝")
+
+            // 测试 OpenAI 兼容工具请求构造与响应解析
+            var conn = Connection(name: "DeepSeek", kind: .chatCompletions,
+                                  baseURL: "https://api.deepseek.com/v1", model: "deepseek-flash",
+                                  preset: .deepSeek)
+            conn.temperature = 0.2
+            let req = try CloudChat().makeAgentRequest(
+                connection: conn,
+                key: "sk-test",
+                round: AgentRound(
+                    systemPrompt: "sys",
+                    history: [SeedMessage(role: "user", content: "hi")],
+                    userMessage: "2+2=?",
+                    tools: ToolRegistry(tools: [CalculatorTool()]).specs(),
+                    transcript: []
+                )
+            )
+            let body = try requestBody(req)
+            try assertTrue((body["tools"] as? [[String: Any]])?.count == 1, "agent 请求应带 tools")
+            let responseJSON = Data(#"{"choices":[{"message":{"content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":"calculator","arguments":"{\"expression\":\"2+2\"}"}}]}}]}"#.utf8)
+            let parsedResp = try CloudChat.parseAgentResponse(responseJSON)
+            try assertTrue(parsedResp.toolCalls.count == 1 && parsedResp.toolCalls[0].name == "calculator",
+                           "应解析 OpenAI tool_calls 响应")
+        }
+
+        suite.run("本地模型加载保护：内存预检公式与中断标记一次消费") {
+            let modelBytes: Int64 = 512 << 20
+            let expectedReq: Int64 = modelBytes + modelBytes / 4 + (512 << 20)
+            try assertTrue(LoadGuardPolicy.requiredBytes(modelBytes: modelBytes) == expectedReq,
+                           "内存公式与 RouteEnvironment 一致")
+            try assertTrue(!LoadGuardPolicy.check(modelBytes: modelBytes, availableBytes: expectedReq - 1, lowMemory: false).allowed,
+                           "内存不足时阻止加载")
+            try assertTrue(!LoadGuardPolicy.check(modelBytes: modelBytes, availableBytes: expectedReq * 2, lowMemory: true).allowed,
+                           "系统低内存标志时阻止加载")
+            try assertTrue(LoadGuardPolicy.check(modelBytes: modelBytes, availableBytes: expectedReq, lowMemory: false).allowed,
+                           "充足内存放行")
+
+            let tmp = FileManager.default.temporaryDirectory.appending(path: "luma-guard-test-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: tmp) }
+            let guardObj = LocalLoadGuard(baseDirectory: tmp)
+            try assertTrue(guardObj.takeInterrupted() == nil, "无标记返回 nil")
+            guardObj.beginLoad(modelID: "model-1", startedAtEpochMs: 123_456)
+            let hit = guardObj.takeInterrupted()
+            try assertTrue(hit?.modelID == "model-1" && hit?.startedAtEpochMs == 123_456, "读取到中断标记")
+            try assertTrue(guardObj.takeInterrupted() == nil, "中断标记只消费一次")
+            guardObj.beginLoad(modelID: "model-2")
+            guardObj.endLoad()
+            try assertTrue(guardObj.takeInterrupted() == nil, "正常结束清除标记")
         }
 
         suite.report()

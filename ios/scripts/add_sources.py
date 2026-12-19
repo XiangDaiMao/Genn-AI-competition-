@@ -130,7 +130,15 @@ PLANNED_SOURCES: List[str] = [
     "Moments/ChatMigrationService.swift",
     "UI/Moments/WorldQRImportScreen.swift",
     "UI/Moments/ChatMigrationScreen.swift",
-]  # 原有清单 + 3 项语音修复 + 2 项 AI 主动来电 + 4 项批次 A + 批次 B + 批次 C1 + C2 + 4 项迁移与二维码导入
+    # iOS 竞赛版版本开关（对齐 Android `domain/Edition.kt`）。
+    "Edition.swift",
+    # iOS 竞赛版端云协同路由、隐私脱敏还原、路由凭证与三场景演示。
+    "EdgeCloudRouting.swift",
+    "ExperimentMetrics.swift",
+    "AgentSystem.swift",
+    "LocalLoadGuard.swift",
+    "UI/Competition/EdgeCloudSettingsScreen.swift",
+]  # 原有清单 + 3 项语音修复 + 2 项 AI 主动来电 + 4 项批次 A + 批次 B + 批次 C1 + C2 + 4 项迁移与二维码导入 + 竞赛版模块
 
 BUILD_FILE_BEGIN: str = "/* Begin PBXBuildFile section */"
 BUILD_FILE_END: str = "/* End PBXBuildFile section */"
@@ -484,10 +492,37 @@ def display_name_line(prefix: str, newline: str) -> str:
     return f'{prefix}"{APP_DISPLAY_NAME}";{newline}'
 
 
+def competition_config_ranges(lines: List[str]) -> List[Tuple[int, int]]:
+    """返回包含 ``COMPETITION_EDITION`` 的构建配置块行范围（起止均含）。
+
+    竞赛版 target 的应用名是「Genn AI 竞赛版」，不能被原版统一改名逻辑覆盖。
+    """
+    ranges: List[Tuple[int, int]] = []
+    index: int = 0
+    while index < len(lines):
+        header = re.match(r"^\t\t([0-9A-F]{24}) /\* .* \*/ = \{\s*$", lines[index])
+        if not header:
+            index += 1
+            continue
+        end: int = index + 1
+        while end < len(lines) and lines[end].rstrip("\r\n") != "\t\t};":
+            end += 1
+        block: List[str] = lines[index:end + 1]
+        if any("COMPETITION_EDITION" in line for line in block):
+            ranges.append((index, end))
+        index = end + 1
+    return ranges
+
+
 def ensure_display_name(lines: List[str]) -> Tuple[List[str], int]:
-    """把所有 target 的 CFBundleDisplayName 统一成 APP_DISPLAY_NAME（幂等）。"""
+    """把所有原版 target 的 CFBundleDisplayName 统一成 APP_DISPLAY_NAME（幂等）。"""
     changed: int = 0
+    protected: Set[int] = set()
+    for start, end in competition_config_ranges(lines):
+        protected.update(range(start, end + 1))
     for index, line in enumerate(lines):
+        if index in protected:
+            continue
         match = DISPLAY_NAME_PATTERN.match(line)
         if not match:
             continue

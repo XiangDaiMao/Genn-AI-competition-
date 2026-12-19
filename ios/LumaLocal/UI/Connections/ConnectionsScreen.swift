@@ -28,10 +28,13 @@ struct ConnectionsScreen: View {
 
     var body: some View {
         List {
-            NavigationLink {
-                MembershipScreen(store: store)
-            } label: {
-                Label("\(l10n.t("会员中心")) · \(l10n.t(store.membershipLevel.title))", systemImage: "person.crop.circle.badge.checkmark")
+            // 竞赛版隐藏会员中心入口（Edition.membershipEnabled），会员逻辑与数据保留。
+            if Edition.membershipEnabled {
+                NavigationLink {
+                    MembershipScreen(store: store)
+                } label: {
+                    Label("\(l10n.t("会员中心")) · \(l10n.t(store.membershipLevel.title))", systemImage: "person.crop.circle.badge.checkmark")
+                }
             }
             Section(l10n.t("用于聊天的连接")) {
                 if store.visibleConnections.isEmpty {

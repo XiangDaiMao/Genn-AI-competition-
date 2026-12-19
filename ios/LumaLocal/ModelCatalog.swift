@@ -24,9 +24,11 @@ struct CatalogModel: Identifiable, Sendable {
     let byteCount: Int64
     let sha256: String
     var format: LocalModel.Format = .gguf
+    /// 若指定则覆盖默认源策略（如部分国产 GGUF 仅在 ModelScope 核验通过）。
+    var allowedSources: [ModelDownloadSource]? = nil
 
     var downloadURL: URL {
-        downloadURL(from: .huggingFace)
+        downloadURL(from: allowedSources?.first ?? .huggingFace)
     }
 
     func downloadURL(from source: ModelDownloadSource) -> URL {
@@ -51,8 +53,12 @@ struct CatalogModel: Identifiable, Sendable {
     }
 
     func downloadSources(preferred: ModelDownloadSource) -> [ModelDownloadSource] {
-        let supported: [ModelDownloadSource] = format == .litertlm
-            ? [.mirror, .huggingFace, .modelScope] : [.huggingFace, .mirror]
+        let supported: [ModelDownloadSource]
+        if let allowedSources, !allowedSources.isEmpty {
+            supported = allowedSources
+        } else {
+            supported = format == .litertlm ? [.mirror, .huggingFace, .modelScope] : [.huggingFace, .mirror]
+        }
         guard supported.contains(preferred) else { return supported }
         return [preferred] + supported.filter { $0 != preferred }
     }
@@ -71,6 +77,21 @@ struct CatalogModel: Identifiable, Sendable {
             revision: "9217f5db79a29953eb74d5343926648285ec7e67",
             filename: "qwen2.5-0.5b-instruct-q4_k_m.gguf", byteCount: 491_400_032,
             sha256: "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+        ),
+        // 以下两个国产开放权重 GGUF 仅在 ModelScope 核验通过（hf-mirror.com 返回 404），详见 docs/competition/models.md。
+        CatalogModel(
+            id: "qwen35-0.8b-q4km", name: "Qwen3.5 0.8B", summary: "国产端侧首选，Apache 2.0，仅 ModelScope 源（约 508 MiB）。",
+            repository: "unsloth/Qwen3.5-0.8B-GGUF", revision: "master",
+            filename: "Qwen3.5-0.8B-Q4_K_M.gguf", byteCount: 532_517_120,
+            sha256: "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+            allowedSources: [.modelScope]
+        ),
+        CatalogModel(
+            id: "minicpm5-1b-q4km", name: "MiniCPM5 1B", summary: "面壁端侧 Agent 模型，Apache 2.0，仅 ModelScope 源（约 656 MiB）。",
+            repository: "OpenBMB/MiniCPM5-1B-GGUF", revision: "master",
+            filename: "MiniCPM5-1B-Q4_K_M.gguf", byteCount: 688_065_920,
+            sha256: "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa",
+            allowedSources: [.modelScope]
         ),
         CatalogModel(
             id: "gemma-4-e2b", name: "Gemma 4 E2B", summary: "通用对话版本，2.4 GB。",

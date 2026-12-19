@@ -95,7 +95,7 @@ struct PersonasScreen: View {
         .listStyle(.insetGrouped)
         .safeAreaPadding(.bottom, 100)
         .lumaListBackdrop()
-        .navigationTitle(l10n.t("角色"))
+        .navigationTitle(l10n.t(Edition.rolesTabTitle))
         .toolbar {
             ProfileTransferMenu(
                 filename: "luma-roles", importData: store.importRoles,

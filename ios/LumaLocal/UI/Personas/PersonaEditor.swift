@@ -188,7 +188,8 @@ struct PersonaEditor: View {
                     .accessibilityIdentifier("persona-voice-timbre")
                 }
 
-                if store.visiblePersonas.contains(where: { $0.id == persona.id }) {
+                // 竞赛版隐藏「TA 的手机」入口（Edition.virtualPhoneEnabled），页面与数据保留。
+                if Edition.virtualPhoneEnabled, store.visiblePersonas.contains(where: { $0.id == persona.id }) {
                     Section("角色生活") {
                         Button {
                             showingVirtualPhone = true
