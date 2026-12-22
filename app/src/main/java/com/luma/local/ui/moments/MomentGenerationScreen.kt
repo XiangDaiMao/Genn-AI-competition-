@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luma.local.R
+import com.luma.local.domain.Edition
 import com.luma.local.domain.MembershipController
 import com.luma.local.domain.MomentCommentPolicy
 import com.luma.local.inference.ModelRuntimeState
@@ -481,7 +482,8 @@ fun MomentGenerationScreen(
     }
 
     // 升级引导（非静默）：会员卡 / PRO 入口点击时弹出。
-    if (upgradeDialog) {
+    // 竞赛版隐藏会员体系（Edition.membershipEnabled），升级引导与入口同样关门禁，避免跳进已隐藏的会员页。
+    if (Edition.membershipEnabled && upgradeDialog) {
         LumaAlertDialog(
             onDismissRequest = { upgradeDialog = false },
             title = { Text(text = stringResource(R.string.membership_upgrade_title), style = type.cardTitle) },

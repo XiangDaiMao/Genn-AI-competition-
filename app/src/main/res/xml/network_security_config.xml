@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  明文流量最小权限：默认禁止，仅对本机与局域网服务名放行。
+
+  与 `domain/CloudTransportPolicy.kt` 一致——真正的放行判定在应用层（公网地址必须 HTTPS，
+  本机/私有网段才允许 HTTP），这里只是把平台层的默认值收窄，避免 `usesCleartextTraffic="true"`
+  这种全局放行。
+
+  说明：NetworkSecurityConfig 的 `<domain>` 只支持主机名 / 精确 IP，不支持 CIDR 网段，
+  因此按字面 IP 访问的局域网服务（如 http://192.168.x.x:11434）无法在平台层用网段放行；
+  局域网自建服务请用 mDNS 名称（`*.local`，已放行）或 HTTPS，或在本文件里追加该服务的精确 IP。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- 本机回环：端上自建服务 -->
+        <domain includeSubdomains="true">localhost</domain>
+        <domain>127.0.0.1</domain>
+        <!-- 模拟器 / Genymotion 访问宿主机 -->
+        <domain>10.0.2.2</domain>
+        <domain>10.0.3.2</domain>
+        <!-- 局域网 mDNS 名称，如 http://router.local:8080 -->
+        <domain includeSubdomains="true">local</domain>
+    </domain-config>
+</network-security-config>

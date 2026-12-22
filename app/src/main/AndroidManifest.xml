@@ -12,10 +12,14 @@
     <!-- 语音对话：端上离线识别需要麦克风；TTS 播报无需额外权限。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- 语音识别服务绑定（Android 11+ 包可见性）。 -->
+    <!-- 语音识别 / 语音播报服务绑定（Android 11+ 包可见性）。
+         缺 RecognitionService 时 SpeechRecognizer.isRecognitionAvailable 会静默返回 false。 -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
@@ -28,12 +32,13 @@
         android:largeHeap="true"
         android:localeConfig="@xml/locales_config"
         tools:targetApi="33"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.LumaLocal">
 
-        <!-- 云端模型 API 允许用户自填 http:// 地址（本地部署服务如 Ollama 均为明文 HTTP）。 -->
+        <!-- 云端模型 API 允许用户自填 http:// 地址（本地部署服务如 Ollama 均为明文 HTTP）。
+             平台层默认禁止明文，只对本机与局域网服务名放行，见 res/xml/network_security_config.xml。 -->
 
         <!-- GPU 后端所需的厂商原生库，设备缺失时自动回退到 CPU。 -->
         <uses-native-library
