@@ -1,4 +1,4 @@
-# 挑战杯 2027 竞赛版（Android）
+# 挑战杯 2027 竞赛版（Android / iOS）
 
 **定位**：面向移动终端的隐私保护型端云协同多模型智能体平台。
 
@@ -25,10 +25,25 @@ gradle :app:testCompetitionDebugUnitTest :app:testStandardDebugUnitTest
 - 包名 `com.luma.local.competition`，应用名「Genn AI 竞赛版」，versionName `0.11.3-challenge-cup`，可与原版共存。
 - 原版通过 `BuildConfig.COMPETITION_EDITION=false` 编译，所有竞赛功能默认关闭，入口不显示。
 
+### iOS
+
+```bash
+xcodebuild -project ios/LumaLocal.xcodeproj -scheme LumaLocalCompetition \
+  -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+sh ios/scripts/verify.sh            # 纯 Swift 逻辑测试，当前 142 项
+```
+
+- target / scheme：`LumaLocalCompetition`，与标准版 `LumaLocal` 共用同一批源码 / 框架 / 资源，靠 `COMPETITION_EDITION` 编译条件区分；版本行为统一读 [Edition.swift](../../ios/LumaLocal/Edition.swift)，页面不散落 `#if`。
+- 应用名「Genn AI 竞赛版」，bundle id 为 `$(LUMA_BUNDLE_ID_BASE).competition`，可与原版共存；竞赛版不内嵌 Watch 配套端与 Live Activity 扩展。
+- `ios/Frameworks/*.xcframework` 只含 arm64，构建必须带 `ARCHS=arm64`（x86_64 模拟器会在链接阶段失败）。
+- 竞赛版 target 由 `ios/scripts/add_competition_target.py` 生成，幂等；改工程前先读该脚本注释。
+- 运行方式见根目录 [README · 竞赛版](../../README.md#竞赛版挑战杯-2027)。
+
 ## 当前状态
 
 - 单元测试：竞赛版与原版全部通过（数量与命令见 [交接说明](handoff.md#验证记录)）。
-- **未做真机 / 模拟器运行测试**，云端厂商接口未真实调用，端侧国产 GGUF 未实际加载推理。详见 [交接说明 · 边界与未验证项](handoff.md#边界与未验证项)。
+- iOS：竞赛版与标准版均已在模拟器构建通过（`ARCHS=arm64`，结果见 [构建与测试](../BUILD_AND_TEST.md#32-构建与测试)）；未做真机运行测试。
+- **Android 竞赛版未做真机 / 模拟器运行测试**，云端厂商接口未真实调用，端侧国产 GGUF 未实际加载推理。详见 [交接说明 · 边界与未验证项](handoff.md#边界与未验证项)。
 - 实验系统已具备采集与导出能力，但**尚无任何实测数据**，报告中不得填写性能数字。
 
 ## 目录

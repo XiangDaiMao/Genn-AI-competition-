@@ -25,12 +25,37 @@
 
 ```sh
 git lfs install
-git clone https://github.com/XiangDaiMao/222.git
-cd 222 && git lfs pull        # LFS 大文件（普通话识别模型等），必须确认已展开
+git clone https://github.com/XiangDaiMao/Genn-AI-competition-.git
+cd Genn-AI-competition- && git lfs pull        # LFS 大文件（普通话识别模型等），必须确认已展开
 ```
 
 - Android：JDK 21 + Gradle 8.14.3 + SDK 36，`gradle :app:assembleDebug :app:testDebugUnitTest`。
 - iOS：Xcode 27.2 + CMake，`sh ios/scripts/verify.sh` 后用 xcodebuild 跑模拟器测试。详见 [docs/BUILD_AND_TEST.md](docs/BUILD_AND_TEST.md)。
+
+## 竞赛版（挑战杯 2027）
+
+同一仓库上的竞赛版，定位「面向移动终端的隐私保护型端云协同多模型智能体平台」：在保留完整工程的前提下隐藏恋爱陪伴类入口，新增国产模型适配、端云协同路由与出云脱敏、云端工具调用智能体、本地推理加载保护与实验采集。设计与边界见 [docs/competition/README.md](docs/competition/README.md)。
+
+| 端 | 产物 | 构建命令 |
+| --- | --- | --- |
+| Android | `app-competition-debug.apk`，包名 `com.luma.local.competition` | `gradle :app:assembleCompetitionDebug` |
+| iOS | target / scheme `LumaLocalCompetition`，应用名「Genn AI 竞赛版」 | 见下方命令 |
+
+```sh
+# iOS 竞赛版：与标准版 LumaLocal 共用全部源码，靠 COMPETITION_EDITION 编译条件切换版本行为
+xcodebuild -project ios/LumaLocal.xcodeproj -scheme LumaLocalCompetition \
+  -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+
+# 装到模拟器运行（先 xcrun simctl list devices available 取目标 UDID）
+APP="$(xcodebuild -project ios/LumaLocal.xcodeproj -scheme LumaLocalCompetition \
+  -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -showBuildSettings \
+  | awk '/ BUILT_PRODUCTS_DIR/{print $3}')/LumaLocalCompetition.app"
+xcrun simctl install <UDID> "$APP"
+xcrun simctl launch <UDID> "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+```
+
+- 预编译的 `ios/Frameworks/*.xcframework` 只含 arm64，构建时必须加 `ARCHS=arm64`，否则 x86_64 模拟器会在链接阶段失败。
+- 标准版仍用 scheme `LumaLocal`（`COMPETITION_EDITION` 未定义，行为与原版一致）。
 
 ## 自动备份
 

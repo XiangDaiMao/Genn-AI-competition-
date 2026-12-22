@@ -16,8 +16,8 @@
 
 ```sh
 git lfs install
-git clone https://github.com/XiangDaiMao/222.git
-cd 222
+git clone https://github.com/XiangDaiMao/Genn-AI-competition-.git
+cd Genn-AI-competition-
 git lfs pull   # 拉取 LFS 大文件：普通话 X-ASR 编码器等
 ```
 
@@ -73,7 +73,7 @@ sh ios/scripts/prepare-gguf-test.sh <QA-模拟器-UDID>   # 测试夹具 SmolLM2
 ### 3.2 构建与测试
 
 ```sh
-# 逻辑测试（macOS 纯 Swift，73 项，不依赖 iOS SDK）
+# 逻辑测试（macOS 纯 Swift，142 项，不依赖 iOS SDK）
 sh ios/scripts/verify.sh
 
 # 模拟器全量回归（QA 模拟器：iPhone 18 Pro / iOS 27.2，UDID D5596FC0-F4DA-441A-AA5C-293AE579AC68）
@@ -84,7 +84,13 @@ xcodebuild -project ios/LumaLocal.xcodeproj -scheme LumaLocal \
 # 模拟器/真机构建（不签名）
 xcodebuild -project ios/LumaLocal.xcodeproj -scheme LumaLocal \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+# 竞赛版（target / scheme LumaLocalCompetition，共用同一批源码）
+xcodebuild -project ios/LumaLocal.xcodeproj -scheme LumaLocalCompetition \
+  -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
 ```
+
+`ios/Frameworks/*.xcframework` 只有 arm64 切片，`generic/platform=iOS Simulator` 默认同时构建 x86_64，链接阶段会失败；模拟器构建统一加 `ARCHS=arm64`。
 
 查可用模拟器：`xcrun simctl list devices available`。
 
