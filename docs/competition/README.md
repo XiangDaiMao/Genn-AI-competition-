@@ -39,6 +39,13 @@ sh ios/scripts/verify.sh            # 纯 Swift 逻辑测试，当前 142 项
 - 竞赛版 target 由 `ios/scripts/add_competition_target.py` 生成，幂等；改工程前先读该脚本注释。
 - 运行方式见根目录 [README · 竞赛版](../../README.md#竞赛版挑战杯-2027)。
 
+## 交互原型
+
+两个单文件 HTML 原型，零外部依赖（无外链资源、无 `script src`、无 `link href`），本地双击即可在浏览器打开，无需构建或起服务。
+
+- [iOS 精简版](../prototype/ios/index.html) — 底部仅「对话 / 角色 / 我的」三个入口
+- [Windows 参考版](../prototype/windows-reference.html) — 桌面端参考布局
+
 ## 当前状态
 
 - 单元测试：竞赛版与原版全部通过（数量与命令见 [交接说明](handoff.md#验证记录)）。

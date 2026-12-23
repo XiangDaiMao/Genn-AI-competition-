@@ -1,0 +1,2858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Genn AI 竞赛版 · iOS 交互原型</title>
+<style>
+/* ============ 基础 ============ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(900px 600px at 12% 10%, rgba(169,160,255,.20), transparent 62%),
+    radial-gradient(800px 620px at 88% 82%, rgba(111,213,242,.18), transparent 60%),
+    radial-gradient(700px 500px at 70% 8%, rgba(91,140,255,.13), transparent 60%),
+    linear-gradient(160deg,#f6f7fc 0%,#eef1f8 52%,#e9edf6 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Helvetica Neue","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  color:#111318;
+  overflow:hidden;
+  overflow:clip;
+}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+svg.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hidden{display:none!important}
+
+/* ============ 桌面舞台 ============ */
+.stage{
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:22px 24px 18px;
+  position:relative;
+}
+.stage-head{
+  width:min(1000px,100%);
+  display:flex;align-items:flex-end;justify-content:space-between;gap:20px;
+  margin-bottom:14px;
+}
+.stage-kicker{
+  font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:#6d7482;margin-bottom:5px;
+}
+.stage-title{
+  margin:0;font-size:26px;line-height:1.12;letter-spacing:-.6px;font-weight:700;color:#141821;
+}
+.stage-title span{font-weight:500;color:#6d7482;font-size:16px;letter-spacing:0;margin-left:6px}
+.stage-badge{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:8px 13px;border-radius:999px;
+  background:rgba(255,255,255,.62);
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 8px 24px rgba(30,40,80,.07);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  font-size:12px;font-weight:600;color:#3c4350;white-space:nowrap;
+}
+.stage-badge i{width:7px;height:7px;border-radius:50%;background:#30b15a;box-shadow:0 0 0 4px rgba(48,177,90,.13)}
+.phone-shell{position:relative;flex:none}
+.phone{
+  width:420px;height:892px;
+  transform-origin:top left;
+  transform:scale(var(--phone-scale,1));
+  background:linear-gradient(150deg,#3a3c44,#0c0c0f 34%,#050506 70%,#2a2b31);
+  border-radius:60px;
+  padding:10px;
+  box-shadow:
+    0 50px 100px rgba(20,26,48,.28),
+    0 18px 40px rgba(20,26,48,.18),
+    inset 0 0 0 1px rgba(255,255,255,.20),
+    inset 0 0 0 3px rgba(0,0,0,.55);
+}
+.phone:after{
+  content:"";position:absolute;inset:7px;border-radius:54px;
+  border:1px solid rgba(255,255,255,.12);pointer-events:none;
+}
+.screen{
+  position:relative;width:400px;height:872px;border-radius:51px;overflow:hidden;overflow:clip;
+  background:#eef1f8;isolation:isolate;
+  --bg1:#f7f8fc;--bg2:#eaedf6;
+  --surface:rgba(255,255,255,.80);
+  --surface-solid:#ffffff;
+  --surface-2:rgba(255,255,255,.56);
+  --text:#111318;--text2:#717784;--text3:#9ba1ad;
+  --line:rgba(60,60,67,.12);
+  --accent:#0a84ff;--accent-strong:#007aff;
+  --green:#249b5c;--green-bg:rgba(36,155,92,.12);
+  --orange:#ff9500;--orange-bg:rgba(255,149,0,.13);
+  --red:#ff3b30;--red-bg:rgba(255,59,48,.11);
+  --purple:#6a47ff;--purple-bg:rgba(106,71,255,.12);
+  --blue-bg:rgba(10,132,255,.11);
+  --glass-border:rgba(255,255,255,.78);
+  --glass-shadow:0 12px 34px rgba(30,40,80,.08);
+  --card-shadow:0 10px 30px rgba(30,40,80,.055);
+  --dock-bg:rgba(255,255,255,.72);
+  --sheet-bg:rgba(248,249,252,.96);
+  --alert-bg:rgba(250,250,253,.94);
+  --track:rgba(118,118,128,.16);
+  --fill:rgba(118,118,128,.12);
+  --bubble-a:rgba(255,255,255,.82);
+  --bubble-a-text:#16181d;
+  color:var(--text);
+  transition:background .3s;
+}
+.screen[data-theme="dark"]{
+  --bg1:#05060a;--bg2:#0b0d13;
+  --surface:rgba(30,32,40,.76);
+  --surface-solid:#1c1e26;
+  --surface-2:rgba(255,255,255,.075);
+  --text:#f2f3f7;--text2:#a2a7b4;--text3:#717785;
+  --line:rgba(255,255,255,.105);
+  --accent:#0a84ff;--accent-strong:#409cff;
+  --green:#34c77b;--green-bg:rgba(52,199,123,.16);
+  --orange:#ffa726;--orange-bg:rgba(255,167,38,.17);
+  --red:#ff6961;--red-bg:rgba(255,105,97,.16);
+  --purple:#9d8cff;--purple-bg:rgba(157,140,255,.18);
+  --blue-bg:rgba(10,132,255,.20);
+  --glass-border:rgba(255,255,255,.11);
+  --glass-shadow:0 16px 40px rgba(0,0,0,.30);
+  --card-shadow:0 12px 32px rgba(0,0,0,.22);
+  --dock-bg:rgba(28,30,38,.78);
+  --sheet-bg:rgba(26,28,35,.97);
+  --alert-bg:rgba(42,44,52,.96);
+  --track:rgba(255,255,255,.14);
+  --fill:rgba(255,255,255,.10);
+  --bubble-a:rgba(53,56,65,.82);
+  --bubble-a-text:#f2f3f7;
+  background:#0b0d13;
+}
+.screen:before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(420px 380px at 22% 96%, rgba(169,160,255,.28), transparent 68%),
+    radial-gradient(360px 340px at 104% 56%, rgba(111,213,242,.26), transparent 68%),
+    radial-gradient(400px 360px at 14% 12%, rgba(91,140,255,.20), transparent 70%),
+    linear-gradient(180deg,var(--bg1),var(--bg2));
+  transition:background .3s;
+}
+.screen[data-theme="dark"]:before{
+  background:
+    radial-gradient(420px 380px at 22% 96%, rgba(106,71,255,.24), transparent 68%),
+    radial-gradient(360px 340px at 104% 56%, rgba(18,160,200,.22), transparent 68%),
+    radial-gradient(400px 360px at 14% 12%, rgba(44,99,255,.20), transparent 70%),
+    linear-gradient(180deg,var(--bg1),var(--bg2));
+}
+
+/* ============ 状态栏 / 灵动岛 ============ */
+.statusbar{
+  position:absolute;left:0;right:0;top:0;height:52px;z-index:70;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 26px 0 30px;pointer-events:none;
+  font-size:14.5px;font-weight:650;letter-spacing:.2px;color:var(--text);
+}
+.status-right{display:flex;align-items:center;gap:6px}
+.status-right svg{display:block}
+.island{
+  position:absolute;top:11px;left:50%;transform:translateX(-50%);
+  width:112px;height:31px;border-radius:20px;background:#050506;z-index:90;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.055);
+}
+.island:after{
+  content:"";position:absolute;right:9px;top:9.5px;width:12px;height:12px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#243447,#080a10 70%);
+  box-shadow:inset 0 0 0 1px rgba(90,120,160,.20);
+}
+
+/* ============ 应用容器 / 视图 ============ */
+.app{position:absolute;inset:52px 0 0;z-index:1;overflow:hidden;overflow:clip}
+.view{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  transition:transform .44s cubic-bezier(.32,.72,0,1),opacity .26s ease;
+}
+.view--root{opacity:0;transform:scale(.985);pointer-events:none}
+.view--root.is-active{opacity:1;transform:none;pointer-events:auto}
+.view--root.is-behind{opacity:.5;transform:translateX(-16%) scale(.98);pointer-events:none}
+.view--push{
+  transform:translateX(100%);opacity:.4;pointer-events:none;z-index:20;
+  background:
+    radial-gradient(420px 380px at 22% 96%, rgba(169,160,255,.24), transparent 68%),
+    radial-gradient(360px 340px at 104% 56%, rgba(111,213,242,.22), transparent 68%),
+    radial-gradient(400px 360px at 14% 12%, rgba(91,140,255,.17), transparent 70%),
+    linear-gradient(180deg,var(--bg1),var(--bg2));
+  box-shadow:-14px 0 34px rgba(20,30,60,.08);
+}
+.screen[data-theme="dark"] .view--push{
+  background:
+    radial-gradient(420px 380px at 22% 96%, rgba(106,71,255,.22), transparent 68%),
+    radial-gradient(360px 340px at 104% 56%, rgba(18,160,200,.20), transparent 68%),
+    radial-gradient(400px 360px at 14% 12%, rgba(44,99,255,.18), transparent 70%),
+    linear-gradient(180deg,var(--bg1),var(--bg2));
+  box-shadow:-14px 0 34px rgba(0,0,0,.30);
+}
+.view--push.is-active{transform:none;opacity:1;pointer-events:auto}
+
+/* ============ 根页导航 ============ */
+.nav-root{padding:6px 16px 8px;flex:none}
+.nav-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px}
+.nav-large{
+  margin:0;font-size:31px;line-height:1.1;font-weight:750;letter-spacing:-.8px;
+}
+.nav-actions{display:flex;align-items:center;gap:8px}
+.glass-btn{
+  width:37px;height:37px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--surface-2);border:1px solid var(--glass-border);
+  box-shadow:0 6px 18px rgba(30,40,80,.07);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  color:var(--accent);transition:transform .16s ease,background .16s ease;
+}
+.glass-btn:active{transform:scale(.92);background:var(--fill)}
+.glass-btn--plain{color:var(--text2)}
+.searchbar{
+  margin-top:10px;height:39px;border-radius:14px;
+  display:flex;align-items:center;gap:7px;padding:0 11px;
+  background:var(--surface-2);border:1px solid var(--glass-border);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  color:var(--text3);
+}
+.searchbar .icon{width:17px;height:17px;stroke-width:2}
+.searchbar input{border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:15px;color:var(--text)}
+.searchbar input::placeholder{color:var(--text3)}
+.scroll{
+  flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  padding:0 0 112px;scrollbar-width:none;
+}
+.scroll::-webkit-scrollbar{display:none}
+.section-title{
+  margin:18px 22px 7px;font-size:12px;font-weight:600;color:var(--text2);letter-spacing:.02em;
+}
+.card{
+  margin:0 14px;border-radius:22px;overflow:hidden;
+  background:var(--surface);border:1px solid var(--glass-border);
+  box-shadow:var(--card-shadow);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.card + .card{margin-top:10px}
+.row{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 14px;min-height:52px;position:relative;
+  background:transparent;width:100%;text-align:left;
+}
+.row + .row:before,.row + .row-divider:before{
+  content:"";position:absolute;left:56px;right:0;top:0;height:.5px;background:var(--line);
+}
+.row--plain + .row--plain:before{left:14px}
+.row:active{background:var(--fill)}
+.row-icon{
+  width:30px;height:30px;border-radius:8px;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--blue-bg);color:var(--accent);
+}
+.row-icon .icon{width:18px;height:18px}
+.row-icon--green{background:var(--green-bg);color:var(--green)}
+.row-icon--purple{background:var(--purple-bg);color:var(--purple)}
+.row-icon--orange{background:var(--orange-bg);color:var(--orange)}
+.row-icon--red{background:var(--red-bg);color:var(--red)}
+.row-icon--gray{background:var(--fill);color:var(--text2)}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.row-title{font-size:16px;line-height:1.28;font-weight:500;color:var(--text)}
+.row-sub{font-size:12.5px;line-height:1.34;color:var(--text2)}
+.row-value{font-size:13px;color:var(--text2);white-space:nowrap;max-width:42%;overflow:hidden;text-overflow:ellipsis}
+.chev{width:8px;height:13px;color:var(--text3);flex:none;margin-left:2px}
+.chev .icon{width:8px;height:13px;stroke-width:2.1}
+.badge{
+  display:inline-flex;align-items:center;gap:4px;flex:none;
+  padding:3px 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1.2;
+  background:var(--fill);color:var(--text2);
+}
+.badge .icon{width:10px;height:10px;stroke-width:2}
+.badge--blue{background:var(--blue-bg);color:var(--accent)}
+.badge--purple{background:var(--purple-bg);color:var(--purple)}
+.badge--orange{background:var(--orange-bg);color:var(--orange)}
+.badge--red{background:var(--red-bg);color:var(--red)}
+.proto-note{
+  display:flex;align-items:center;gap:6px;
+  margin:9px 20px 2px;font-size:11px;line-height:1.4;color:var(--text3);
+}
+.proto-note .icon{width:13px;height:13px;stroke-width:1.9}
+
+/* ============ 对话列表 ============ */
+.chat-row{display:flex;align-items:center;gap:12px;padding:11px 14px;width:100%;text-align:left;position:relative}
+.chat-row + .chat-row:before{content:"";position:absolute;left:70px;right:0;top:0;height:.5px;background:var(--line)}
+.chat-row:active{background:var(--fill)}
+.avatar{
+  width:44px;height:44px;border-radius:50%;flex:none;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(circle at 34% 26%,rgba(255,255,255,.95),rgba(255,255,255,0) 42%),
+    linear-gradient(145deg,#73b9ff,#1d6fe8 58%,#1454c8);
+  color:#fff;box-shadow:0 5px 14px rgba(20,90,210,.28),inset 0 0 0 1px rgba(255,255,255,.32);
+}
+.avatar .icon{width:25px;height:25px;stroke-width:1.7}
+.avatar--sm{width:38px;height:38px}
+.avatar--lg{width:54px;height:54px}
+.avatar--lg .icon{width:31px;height:31px}
+.avatar--identity{
+  background:
+    radial-gradient(circle at 34% 26%,rgba(255,255,255,.9),rgba(255,255,255,0) 42%),
+    linear-gradient(145deg,#a99cff,#6a47ff 60%,#4a2fd0);
+  box-shadow:0 5px 14px rgba(90,60,220,.28),inset 0 0 0 1px rgba(255,255,255,.30);
+}
+.chat-main{flex:1;min-width:0}
+.chat-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.chat-name{font-size:16.5px;font-weight:600;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-time{font-size:11.5px;color:var(--text3);flex:none}
+.chat-preview{
+  margin-top:2px;font-size:14px;line-height:1.36;color:var(--text2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.identity-strip{
+  position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:35;
+  display:flex;align-items:center;gap:8px;
+  transition:opacity .25s,transform .35s cubic-bezier(.32,.72,0,1);
+}
+.identity-strip.is-hidden{opacity:0;pointer-events:none;transform:translate(-50%,120%)}
+.identity-pill{
+  display:flex;align-items:center;gap:5px;white-space:nowrap;
+  padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--accent);
+  background:var(--surface);border:1px solid var(--glass-border);
+  box-shadow:0 8px 24px rgba(30,40,80,.09);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.identity-pill .icon{width:14px;height:14px}
+.identity-divider{width:.5px;height:18px;background:var(--line)}
+
+/* ============ Dock ============ */
+.dock{
+  position:absolute;left:12px;right:12px;bottom:11px;height:64px;z-index:40;
+  display:flex;align-items:stretch;justify-content:space-around;
+  padding:6px 6px;border-radius:27px;
+  background:var(--dock-bg);border:1px solid var(--glass-border);
+  box-shadow:0 16px 40px rgba(30,40,80,.15),inset 0 0 0 .5px rgba(255,255,255,.22);
+  backdrop-filter:blur(30px) saturate(1.4);-webkit-backdrop-filter:blur(30px) saturate(1.4);
+  transition:opacity .28s,transform .38s cubic-bezier(.32,.72,0,1);
+}
+.dock-item{
+  flex:1;max-width:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border-radius:20px;color:var(--text2);position:relative;
+  transition:color .18s,background .18s,transform .16s;
+}
+.dock-item .icon{width:22px;height:22px;stroke-width:1.8}
+.dock-item span{font-size:9.5px;font-weight:550;letter-spacing:.01em;line-height:1}
+.dock-item.is-active{color:var(--accent);background:var(--blue-bg)}
+.dock-item:active{transform:scale(.94)}
+.screen.chrome-hidden .dock,.screen.chrome-hidden .identity-strip{opacity:0;pointer-events:none;transform:translate(-50%,120%)}
+.screen.chrome-hidden .dock{transform:translateY(120%)}
+/* ============ 聊天页 ============ */
+.chat-header{
+  flex:none;height:48px;display:flex;align-items:center;gap:7px;
+  padding:0 9px;position:relative;z-index:12;
+}
+.chat-back{
+  width:31px;height:31px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:var(--accent);flex:none;
+}
+.chat-back:active{background:var(--fill)}
+.chat-back .icon{width:22px;height:22px;stroke-width:2.2}
+.chat-title-box{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.chat-head-avatar{width:29px;height:29px;flex:none}
+.chat-head-avatar .icon{width:17px;height:17px}
+.chat-head-text{min-width:0;display:flex;flex-direction:column;line-height:1.16}
+.chat-head-name{font-size:16px;font-weight:650;letter-spacing:-.2px}
+.chat-head-sub{font-size:10px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.chat-head-actions{display:flex;gap:2px;flex:none}
+.chat-head-actions .glass-btn{width:32px;height:32px;background:transparent;border-color:transparent;box-shadow:none;color:var(--text)}
+.chat-head-actions .glass-btn .icon{width:20px;height:20px}
+.chat-scroll{
+  flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  padding:6px 14px 4px;scrollbar-width:none;display:flex;flex-direction:column;
+}
+.chat-scroll::-webkit-scrollbar{display:none}
+.chat-spacer{flex:1 0 12px}
+.date-divider{text-align:center;font-size:10.5px;font-weight:500;color:var(--text3);margin:6px 0 12px}
+.msg{display:flex;flex-direction:column;margin-bottom:13px;max-width:100%}
+.msg--user{align-items:flex-end}
+.msg--assistant{align-items:flex-start}
+.bubble{
+  max-width:82%;padding:10px 13px;border-radius:19px;
+  font-size:15.2px;line-height:1.47;letter-spacing:-.05px;
+  white-space:pre-wrap;word-break:break-word;
+}
+.bubble--user{
+  background:linear-gradient(180deg,#2396ff,#0a7df0);
+  color:#fff;border-bottom-right-radius:6px;
+  box-shadow:0 6px 16px rgba(10,125,240,.22);
+}
+.bubble--a{
+  background:var(--bubble-a);color:var(--bubble-a-text);
+  border:1px solid var(--glass-border);border-bottom-left-radius:6px;
+  box-shadow:0 8px 22px rgba(30,40,80,.055);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+.bubble--error{
+  background:var(--red-bg);color:var(--red);border:1px solid rgba(255,59,48,.18);
+}
+.msg-foot{font-size:10px;color:var(--text3);margin:4px 5px 0;display:flex;align-items:center;gap:4px}
+.msg-foot .icon{width:10px;height:10px}
+.route-tag{
+  display:inline-flex;align-items:center;gap:4px;margin:0 4px 5px;
+  padding:3.5px 8px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1.2;
+  border:1px solid transparent;max-width:92%;
+}
+.route-tag .icon{width:11px;height:11px;stroke-width:2}
+.route-tag em{font-style:normal;font-weight:500;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-tag--local{background:var(--green-bg);color:var(--green);border-color:rgba(36,155,92,.14)}
+.route-tag--cloud{background:var(--blue-bg);color:var(--accent);border-color:rgba(10,132,255,.14)}
+.route-tag--blocked{background:var(--red-bg);color:var(--red);border-color:rgba(255,59,48,.14)}
+.route-tag--fallback{background:var(--orange-bg);color:var(--orange);border-color:rgba(255,149,0,.16)}
+.route-tag--privacy{background:var(--purple-bg);color:var(--purple);border-color:rgba(106,71,255,.14)}
+.notice{
+  align-self:center;max-width:88%;margin:2px 0 13px;padding:6px 11px;
+  border-radius:12px;background:var(--fill);color:var(--text2);
+  font-size:11.5px;line-height:1.36;text-align:center;
+}
+.notice--privacy{background:var(--purple-bg);color:var(--purple)}
+.notice--warn{background:var(--orange-bg);color:var(--orange)}
+.typing{display:inline-flex;gap:4px;align-items:center;height:20px;padding:0 2px}
+.typing i{width:5.5px;height:5.5px;border-radius:50%;background:var(--text3);animation:blink 1.1s infinite ease-in-out}
+.typing i:nth-child(2){animation-delay:.16s}
+.typing i:nth-child(3){animation-delay:.32s}
+@keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+
+/* 欢迎态 */
+.welcome{padding:26px 8px 0;max-width:340px}
+.welcome-title{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-bottom:4px}
+.welcome-sub{font-size:13px;color:var(--text2);line-height:1.45;margin:0 0 18px}
+.welcome-label{font-size:11px;font-weight:600;color:var(--text3);margin:0 0 8px;letter-spacing:.02em}
+.suggest{
+  display:block;text-align:left;margin-bottom:7px;
+  padding:8px 13px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;color:var(--text);font-size:13.5px;
+}
+.suggest:active{background:var(--fill)}
+.demo-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.demo-chip{
+  padding:6px 10px;border-radius:10px;font-size:11.5px;font-weight:500;
+  background:var(--purple-bg);color:var(--purple);
+}
+.demo-chip:active{opacity:.7}
+
+/* ============ 输入区 ============ */
+.composer-wrap{
+  flex:none;padding:4px 10px 9px;position:relative;z-index:15;
+}
+.composer-wrap:before{
+  content:"";position:absolute;inset:-26px 0 0;pointer-events:none;
+  background:linear-gradient(to top,var(--bg2) 34%,rgba(234,237,246,0) 100%);
+  opacity:.94;
+}
+.screen[data-theme="dark"] .composer-wrap:before{
+  background:linear-gradient(to top,#0b0d13 34%,rgba(11,13,19,0) 100%);
+}
+.route-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 2px 6px}
+.route-preview{
+  display:inline-flex;align-items:center;gap:5px;min-width:0;
+  padding:5px 9px;border-radius:999px;
+  background:var(--surface-2);border:1px solid var(--glass-border);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  font-size:10.5px;font-weight:600;color:var(--text2);
+}
+.route-preview span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-preview .icon{width:10px;height:10px;color:var(--text3)}
+.dot{width:6px;height:6px;border-radius:50%;flex:none}
+.dot--local{background:var(--green);box-shadow:0 0 0 3px var(--green-bg)}
+.dot--cloud{background:var(--accent);box-shadow:0 0 0 3px var(--blue-bg)}
+.dot--blocked{background:var(--red);box-shadow:0 0 0 3px var(--red-bg)}
+.dot--auto{background:var(--text3);box-shadow:0 0 0 3px var(--fill)}
+.demo-trigger{
+  padding:5px 9px;border-radius:999px;font-size:10.5px;font-weight:600;color:var(--purple);
+  background:var(--purple-bg);white-space:nowrap;
+}
+.composer-bar{position:relative;display:flex;align-items:flex-end;gap:6px}
+.composer-add{
+  width:34px;height:34px;border-radius:50%;flex:none;margin-bottom:3px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface-2);border:1px solid var(--glass-border);
+  color:var(--text);box-shadow:0 6px 16px rgba(30,40,80,.06);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.composer-add .icon{width:18px;height:18px;stroke-width:2}
+.input-wrap{
+  flex:1;min-width:0;display:flex;align-items:flex-end;
+  background:var(--surface);border:1px solid var(--glass-border);
+  border-radius:20px;padding:8px 13px;min-height:40px;
+  box-shadow:0 8px 22px rgba(30,40,80,.07);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.input-wrap textarea{
+  width:100%;border:0;outline:0;background:transparent;resize:none;
+  font-size:15.5px;line-height:1.34;max-height:94px;padding:2px 0;
+  color:var(--text);
+}
+.input-wrap textarea::placeholder{color:var(--text3)}
+.send-btn{
+  width:34px;height:34px;border-radius:50%;flex:none;margin-bottom:3px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--accent);color:#fff;
+  box-shadow:0 6px 16px rgba(10,132,255,.32);
+  transition:transform .15s,background .15s;
+}
+.send-btn:active{transform:scale(.9)}
+.send-btn .icon{width:18px;height:18px;stroke-width:2.3}
+.send-btn.is-stop{background:var(--text);box-shadow:none}
+.composer-note{font-size:9px;color:var(--text3);text-align:center;margin-top:5px;line-height:1.2}
+
+/* ============ 模型 / 云端 页 ============ */
+.model-row{display:flex;align-items:center;gap:11px;padding:12px 14px;width:100%;text-align:left;position:relative}
+.model-row + .model-row:before{content:"";position:absolute;left:56px;right:0;top:0;height:.5px;background:var(--line)}
+.model-row:active{background:var(--fill)}
+.model-main{flex:1;min-width:0}
+.model-name{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+.model-meta{font-size:11.5px;color:var(--text2);margin-top:2px;line-height:1.35}
+.model-desc{font-size:11px;color:var(--text3);margin-top:2px;line-height:1.35}
+.model-side{display:flex;align-items:center;gap:6px;flex:none}
+.model-check{color:var(--green);width:20px;height:20px}
+.model-check .icon{width:20px;height:20px;stroke-width:2.1}
+.mini-btn{
+  padding:5px 10px;border-radius:999px;font-size:11px;font-weight:600;
+  background:var(--blue-bg);color:var(--accent);
+}
+.mini-btn--gray{background:var(--fill);color:var(--text2)}
+.mini-btn--danger{background:var(--red-bg);color:var(--red)}
+.spinner{
+  width:15px;height:15px;border-radius:50%;
+  border:2px solid var(--track);border-top-color:var(--accent);
+  animation:spin .8s linear infinite;flex:none;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress-track{height:4px;border-radius:3px;background:var(--track);overflow:hidden;margin-top:7px}
+.progress-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .18s linear}
+.segmented{
+  display:flex;gap:2px;padding:2px;border-radius:11px;background:var(--track);
+  margin:2px 14px 0;
+}
+.segmented button{
+  flex:1;padding:7px 4px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--text2);
+  transition:background .18s,color .18s,box-shadow .18s;white-space:nowrap;
+}
+.segmented button.is-on{
+  background:var(--surface-solid);color:var(--text);
+  box-shadow:0 2px 7px rgba(20,30,60,.13);
+}
+.screen[data-theme="dark"] .segmented button.is-on{background:#3a3d47}
+.segmented--small button{font-size:11.5px;padding:6px 2px}
+.notice-box{
+  display:flex;gap:8px;padding:11px 12px;margin:10px 14px 0;border-radius:15px;
+  background:var(--blue-bg);color:var(--accent);font-size:11.5px;line-height:1.42;
+}
+.notice-box .icon{width:15px;height:15px;margin-top:1px}
+.notice-box--purple{background:var(--purple-bg);color:var(--purple)}
+.notice-box--orange{background:var(--orange-bg);color:var(--orange)}
+.notice-box--red{background:var(--red-bg);color:var(--red)}
+.cloud-row-wrap{padding:12px 14px;position:relative}
+.cloud-row-wrap + .cloud-row-wrap:before{content:"";position:absolute;left:14px;right:0;top:0;height:.5px;background:var(--line)}
+.cloud-head{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.cloud-radio{
+  width:19px;height:19px;border-radius:50%;border:1.6px solid var(--text3);flex:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.cloud-radio.is-on{border-color:var(--accent)}
+.cloud-radio.is-on:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.cloud-model{font-size:11.5px;color:var(--text2);margin-top:1px}
+.cloud-actions{display:flex;align-items:center;gap:10px;margin:8px 0 0 29px}
+.cloud-test{font-size:11.5px;font-weight:600;color:var(--accent);display:inline-flex;align-items:center;gap:4px}
+.cloud-test .icon{width:13px;height:13px}
+.cloud-status{font-size:10.5px;color:var(--text3);margin:6px 0 0 29px;line-height:1.35}
+.cloud-status.is-ok{color:var(--green)}
+.cloud-status.is-bad{color:var(--red)}
+
+/* ============ 我的 / 设置 ============ */
+.profile-card{
+  margin:2px 14px 0;padding:16px;border-radius:24px;
+  background:
+    radial-gradient(240px 160px at 88% 10%,rgba(106,71,255,.16),transparent 70%),
+    radial-gradient(220px 160px at 6% 96%,rgba(111,213,242,.18),transparent 70%),
+    var(--surface);
+  border:1px solid var(--glass-border);box-shadow:var(--card-shadow);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  display:flex;align-items:center;gap:13px;
+}
+.profile-name{font-size:18px;font-weight:650;letter-spacing:-.25px}
+.profile-sub{font-size:11.5px;color:var(--text2);margin-top:3px;line-height:1.4}
+.profile-card .badge{margin-top:6px}
+.switch{
+  width:46px;height:28px;border-radius:999px;background:var(--track);position:relative;
+  flex:none;transition:background .2s;cursor:pointer;
+}
+.switch:after{
+  content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);
+  transition:transform .2s cubic-bezier(.32,.72,0,1);
+}
+.switch.is-on{background:#34c759}
+.switch.is-on:after{transform:translateX(18px)}
+.settings-pad{padding:12px 14px 13px}
+.settings-label{font-size:15px;font-weight:500;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  padding:6px 10px;border-radius:9px;font-size:12px;font-weight:550;
+  background:var(--fill);color:var(--text);
+  border:1px solid transparent;transition:background .16s,color .16s,border-color .16s;
+}
+.chip.is-on{background:var(--blue-bg);color:var(--accent);border-color:rgba(10,132,255,.22)}
+.hint{font-size:10.5px;line-height:1.45;color:var(--text2);margin:8px 0 0}
+.settings-hero{
+  margin:6px 14px 0;padding:17px;border-radius:24px;
+  background:
+    radial-gradient(260px 170px at 92% 0%,rgba(106,71,255,.18),transparent 70%),
+    radial-gradient(220px 170px at 0% 100%,rgba(91,140,255,.16),transparent 70%),
+    var(--surface);
+  border:1px solid var(--glass-border);box-shadow:var(--card-shadow);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.hero-icon{
+  width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#a99cff,#6a47ff);color:#fff;margin-bottom:11px;
+  box-shadow:0 8px 18px rgba(106,71,255,.28);
+}
+.hero-icon .icon{width:23px;height:23px;stroke-width:1.9}
+.settings-hero h2{margin:0 0 5px;font-size:19px;letter-spacing:-.3px}
+.settings-hero p{margin:0;font-size:11.5px;line-height:1.5;color:var(--text2)}
+.scenario{
+  margin:0 14px 9px;padding:13px 14px;border-radius:18px;text-align:left;width:calc(100% - 28px);
+  background:var(--surface);border:1px solid var(--glass-border);
+  box-shadow:0 6px 18px rgba(30,40,80,.045);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+.scenario:active{background:var(--fill)}
+.scenario-top{display:flex;align-items:center;gap:8px}
+.scenario-title{font-size:14.5px;font-weight:600}
+.scenario p{margin:4px 0 0;font-size:11px;line-height:1.4;color:var(--text2)}
+.scenario-reasons{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.scenario-reasons span{font-size:9.5px;padding:2px 6px;border-radius:6px;background:var(--fill);color:var(--text2)}
+.scenario-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:10.5px;color:var(--text3)}
+.scenario-foot .icon{width:10px;height:10px}
+.footnote{
+  margin:14px 22px 24px;font-size:10px;line-height:1.5;color:var(--text3);text-align:center;
+}
+
+/* ============ 二级导航 ============ */
+.nav-push{
+  flex:none;height:48px;display:flex;align-items:center;gap:6px;padding:0 9px;position:relative;z-index:12;
+}
+.nav-push-title{
+  position:absolute;left:50%;transform:translateX(-50%);
+  font-size:16px;font-weight:650;letter-spacing:-.2px;white-space:nowrap;
+}
+.nav-push .chat-back{flex:none}
+.nav-push-action{
+  position:absolute;right:9px;top:8px;width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--accent);background:transparent;
+}
+.nav-push-action:active{background:var(--fill)}
+.nav-push-action .icon{width:19px;height:19px;stroke-width:2.1}
+.push-scroll{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 0 30px;scrollbar-width:none}
+.push-scroll::-webkit-scrollbar{display:none}
+
+/* ============ 浮层 ============ */
+.sheet-backdrop,.alert-backdrop{
+  position:absolute;inset:0;z-index:60;background:rgba(10,12,18,.34);
+  opacity:0;pointer-events:none;transition:opacity .25s;
+  backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px);
+}
+.sheet-backdrop.is-open,.alert-backdrop.is-open{opacity:1;pointer-events:auto}
+.sheet{
+  position:absolute;left:7px;right:7px;bottom:0;z-index:65;max-height:82%;
+  display:flex;flex-direction:column;
+  background:var(--sheet-bg);border:1px solid var(--glass-border);
+  border-radius:28px 28px 0 0;
+  box-shadow:0 -20px 60px rgba(10,20,50,.25);
+  transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .22s,visibility .42s;
+  visibility:hidden;opacity:0;
+  backdrop-filter:blur(34px) saturate(1.3);-webkit-backdrop-filter:blur(34px) saturate(1.3);
+}
+.sheet.is-open{transform:none;visibility:visible;opacity:1}
+.sheet-inner{padding:8px 16px 20px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.sheet-inner::-webkit-scrollbar{display:none}
+.grabber{width:36px;height:5px;border-radius:3px;background:var(--track);margin:1px auto 10px;flex:none}
+.sheet h3{margin:2px 2px 12px;font-size:19px;letter-spacing:-.35px}
+.sheet-close{
+  position:absolute;right:14px;top:12px;width:28px;height:28px;border-radius:50%;
+  background:var(--fill);color:var(--text2);display:flex;align-items:center;justify-content:center;
+}
+.sheet-close .icon{width:15px;height:15px;stroke-width:2.2}
+.option-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.option{
+  display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:15px;
+  background:var(--surface);border:1px solid var(--glass-border);text-align:left;
+}
+.option.is-on{background:var(--blue-bg);border-color:rgba(10,132,255,.24)}
+.option-icon{
+  width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:var(--fill);color:var(--text2);flex:none;
+}
+.option.is-on .option-icon{background:var(--accent);color:#fff}
+.option-main{flex:1;min-width:0}
+.option-title{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+.option-sub{font-size:10.5px;color:var(--text2);margin-top:2px;line-height:1.35}
+.option-check{color:var(--accent);width:18px;height:18px;flex:none}
+.option-check .icon{width:18px;height:18px;stroke-width:2.3}
+.sheet-note{
+  font-size:10.5px;line-height:1.45;color:var(--text2);
+  background:var(--fill);padding:9px 11px;border-radius:12px;margin:4px 0 12px;
+}
+.wide-btn{
+  width:100%;padding:11px;border-radius:13px;font-size:14px;font-weight:600;
+  background:var(--blue-bg);color:var(--accent);margin-top:4px;
+}
+.wide-btn--gray{background:var(--fill);color:var(--text)}
+.route-hero{
+  display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;margin-bottom:12px;
+  border:1px solid transparent;
+}
+.route-hero--local{background:var(--green-bg);border-color:rgba(36,155,92,.15)}
+.route-hero--cloud{background:var(--blue-bg);border-color:rgba(10,132,255,.15)}
+.route-hero--blocked{background:var(--red-bg);border-color:rgba(255,59,48,.15)}
+.route-hero-icon{
+  width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:none;
+  background:rgba(255,255,255,.55);color:inherit;
+}
+.screen[data-theme="dark"] .route-hero-icon{background:rgba(255,255,255,.10)}
+.route-hero-icon .icon{width:24px;height:24px}
+.route-hero--local .route-hero-icon{color:var(--green)}
+.route-hero--cloud .route-hero-icon{color:var(--accent)}
+.route-hero--blocked .route-hero-icon{color:var(--red)}
+.route-hero-main{flex:1;min-width:0}
+.route-hero-title{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.route-hero-sub{font-size:11.5px;color:var(--text2);margin-top:2px}
+.route-hero-tag{font-size:10px;font-weight:600;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.55);flex:none}
+.screen[data-theme="dark"] .route-hero-tag{background:rgba(255,255,255,.12)}
+.kv-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
+.kv{padding:9px 11px;border-radius:12px;background:var(--fill)}
+.kv span{display:block;font-size:9.5px;color:var(--text3);margin-bottom:2px}
+.kv b{font-size:12px;font-weight:600;line-height:1.3}
+.reason-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.reason-item{display:flex;align-items:flex-start;gap:6px;font-size:11.5px;line-height:1.4;color:var(--text)}
+.reason-item .icon{width:13px;height:13px;color:var(--green);margin-top:1px;stroke-width:2.2}
+.reason-item--blocked .icon{color:var(--red)}
+.sheet-block{
+  padding:10px 11px;border-radius:12px;background:var(--fill);
+  font-size:10.5px;line-height:1.45;color:var(--text2);margin-bottom:12px;
+  word-break:break-word;white-space:pre-wrap;
+}
+.sheet-block b{color:var(--text);font-weight:600}
+.sheet-foot{font-size:9.5px;color:var(--text3);line-height:1.45;text-align:center;margin-top:10px}
+
+/* ============ 弹窗 ============ */
+.alert{
+  position:absolute;z-index:70;left:50%;top:50%;width:296px;
+  transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;
+  background:var(--alert-bg);border:1px solid var(--glass-border);
+  border-radius:22px;overflow:hidden;
+  box-shadow:0 30px 80px rgba(10,20,50,.32);
+  backdrop-filter:blur(40px) saturate(1.4);-webkit-backdrop-filter:blur(40px) saturate(1.4);
+  transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s;
+}
+.alert.is-open{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+.alert-body{padding:20px 18px 15px;text-align:center}
+.alert-icon{
+  width:44px;height:44px;border-radius:14px;margin:0 auto 10px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--purple-bg);color:var(--purple);
+}
+.alert-icon .icon{width:25px;height:25px;stroke-width:1.9}
+.alert-icon--red{background:var(--red-bg);color:var(--red)}
+.alert-icon--orange{background:var(--orange-bg);color:var(--orange)}
+.alert-icon--blue{background:var(--blue-bg);color:var(--accent)}
+.alert-title{font-size:16.5px;font-weight:650;letter-spacing:-.2px;line-height:1.25}
+.alert-msg{font-size:12px;line-height:1.48;color:var(--text2);margin-top:6px}
+.alert-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:9px}
+.alert-chips span{font-size:9.5px;padding:2px 6px;border-radius:6px;background:var(--purple-bg);color:var(--purple)}
+.alert-preview{
+  margin-top:9px;padding:8px 9px;border-radius:9px;background:var(--fill);
+  font-size:10px;line-height:1.45;color:var(--text2);text-align:left;word-break:break-word;
+}
+.alert-actions{display:flex;flex-direction:column;border-top:.5px solid var(--line)}
+.alert-btn{
+  padding:12px 10px;font-size:14.5px;color:var(--accent);border-bottom:.5px solid var(--line);
+  background:transparent;width:100%;
+}
+.alert-btn:last-child{border-bottom:0}
+.alert-btn--primary{font-weight:650}
+.alert-btn--cancel{font-weight:500}
+.alert-btn--danger{color:var(--red)}
+.alert-btn:active{background:var(--fill)}
+
+/* ============ Toast ============ */
+.toast{
+  position:absolute;left:50%;bottom:103px;transform:translate(-50%,16px);z-index:88;
+  max-width:78%;padding:9px 14px;border-radius:999px;
+  background:rgba(24,26,34,.90);color:#fff;font-size:11.5px;font-weight:500;line-height:1.35;
+  text-align:center;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .3s cubic-bezier(.32,.72,0,1);
+  box-shadow:0 12px 30px rgba(0,0,0,.25);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.toast.is-on{opacity:1;transform:translate(-50%,0)}
+.toast:before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#34c759;margin-right:6px;vertical-align:1px}
+
+/* ============ 桌面页脚 / 响应式 ============ */
+.stage-foot{
+  margin-top:12px;font-size:11px;line-height:1.5;color:#7a8290;text-align:center;max-width:720px;
+}
+.stage-foot b{color:#4c5564;font-weight:600}
+@media (max-width:680px){
+  .stage{padding:8px 6px 10px}
+  .stage-head,.stage-foot{display:none}
+  .phone{box-shadow:0 26px 60px rgba(20,26,48,.30)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.4 5.1h15.2v10.5H9.2L4.4 19.3V5.1z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M4.8 20c.8-3.4 3.6-5.3 7.2-5.3s6.4 1.9 7.2 5.3"/></symbol>
+  <symbol id="i-person-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="9.4" r="2.6"/><path d="M7.2 17.4c.8-2.5 2.6-3.8 4.8-3.8s4 1.3 4.8 3.8"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.2"/><rect x="10.2" y="10.2" width="3.6" height="3.6" rx="1"/><path d="M10 3.2v2M14 3.2v2M10 18.8v2M14 18.8v2M3.2 10h2M3.2 14h2M18.8 10h2M18.8 14h2"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.2 18.4h9.6a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.6 3.2 3.2 0 0 0 1.5 6.4z"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4.6 17.2l4.9-4.9 4 4 3-2.5 3.4 3.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/></symbol>
+  <symbol id="i-compose" viewBox="0 0 24 24"><path d="M4.4 19.6h4L20 8l-4-4L4.4 15.6v4z"/><path d="M14.6 5.4l4 4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.4 5.4l6.6 6.6-6.6 6.6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.6 5.4L8 12l6.6 6.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.4l5 5L20 6.6"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.8 2.8 5.7-6.1"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.1l7 2.7v5.6c0 4.3-3 7.4-7 9.2-4-1.8-7-4.9-7-9.2V5.8l7-2.7z"/><path d="M9.2 12.2l1.9 1.9 3.8-4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.4" y="10.4" width="13.2" height="9.6" rx="2.6"/><path d="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.5 4.5h3l1.3 4-2 1.4a12 12 0 0 0 5.3 5.3l1.4-2 4 1.3v3c0 1.1-.9 2-2 2A15.5 15.5 0 0 1 4.5 6.5c0-1.1.9-2 2-2z"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5L12 5l5.5 5.5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-xmark" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/></symbol>
+  <symbol id="i-waveform" viewBox="0 0 24 24"><path d="M5 10v4M8.5 7.4v9.2M12 5v14M15.5 8.4v7.2M19 10.4v3.2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="13" rx="1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.4M12 7.8v.2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.4v6.4M9.2 11.3l2.8 2.8 2.8-2.8M8.5 17h7"/></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 9.5h16.4M3.8 14.5h16.4M12 3.5c2.2 2.4 3.3 5.3 3.3 8.5S14.2 18.1 12 20.5C9.8 18.1 8.7 15.2 8.7 12S9.8 5.9 12 3.5z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1"/><path d="M19.2 4.6V9h-4.4"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.6 3l1.6 4.4L17.6 9l-4.4 1.6L11.6 15l-1.6-4.4L5.6 9l4.4-1.6L11.6 3z"/><path d="M18.4 15.2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.4v2M12 18.6v2M3.4 12h2M18.6 12h2M5.9 5.9l1.4 1.4M16.7 16.7l1.4 1.4M18.1 5.9l-1.4 1.4M7.3 16.7l-1.4 1.4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5.8 13.2h5.2L11 21l7.2-10.2H13L13 3z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 9.4a10.4 10.4 0 0 1 14 0M7.8 12.5a6.4 6.4 0 0 1 8.4 0M10.6 15.6a2.4 2.4 0 0 1 2.8 0"/><circle cx="12" cy="18.4" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13M10 11v5M14 11v5"/></symbol>
+</svg>
+
+<div class="stage">
+  <header class="stage-head">
+    <div>
+      <div class="stage-kicker">TRAE 大学生创造力大赛 · 作品体验</div>
+      <h1 class="stage-title">Genn AI 竞赛版<span>LumaLocal · iOS 交互原型</span></h1>
+    </div>
+    <div class="stage-badge"><i></i>单文件 · 零依赖 · 内置模拟</div>
+  </header>
+
+  <div class="phone-shell" id="phoneShell">
+    <div class="phone" id="phone">
+      <div class="screen" id="screen" data-theme="light">
+        <div class="statusbar">
+          <div>9:41</div>
+          <div class="status-right">
+            <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="7.2" width="3" height="4.8" rx=".8"/><rect x="4.8" y="5" width="3" height="7" rx=".8"/><rect x="9.6" y="2.5" width="3" height="9.5" rx=".8"/><rect x="14.4" y="0" width="3" height="12" rx=".8"/></svg>
+            <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.4a10 10 0 0 1 14 0M4.2 7.2a6.2 6.2 0 0 1 8.6 0M7 10a2.2 2.2 0 0 1 3 0"/></svg>
+            <svg width="26" height="13" viewBox="0 0 26 13" fill="none" aria-hidden="true"><rect x=".6" y=".6" width="22" height="11.8" rx="3.4" stroke="currentColor" stroke-opacity=".38"/><rect x="2.3" y="2.3" width="16.5" height="8.4" rx="2" fill="currentColor"/><path d="M24.2 4.4v4.2" stroke="currentColor" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="island"></div>
+
+        <main class="app" id="app">
+          <!-- 对话列表 -->
+          <section class="view view--root is-active" id="view-chats">
+            <div class="nav-root">
+              <div class="nav-title-row">
+                <h1 class="nav-large">对话</h1>
+                <div class="nav-actions">
+                  <button class="glass-btn" data-action="toast" data-msg="原型演示：搜索框可筛选本地会话" aria-label="搜索">
+                    <svg class="icon"><use href="#i-search"></use></svg>
+                  </button>
+                  <button class="glass-btn" data-action="new-chat" aria-label="新建对话">
+                    <svg class="icon"><use href="#i-compose"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="searchbar">
+                <svg class="icon"><use href="#i-search"></use></svg>
+                <input id="chatSearch" type="search" placeholder="搜索标题、预览或角色" autocomplete="off">
+              </div>
+            </div>
+            <div class="scroll">
+              <div class="proto-note">
+                <svg class="icon"><use href="#i-info"></use></svg>
+                <span>原型演示 · 回复为内置文案，不进行真实推理</span>
+              </div>
+              <div class="card" id="chatList" style="margin-top:8px"></div>
+            </div>
+          </section>
+
+          <!-- 角色 -->
+          <section class="view view--root" id="view-personas">
+            <div class="nav-root">
+              <div class="nav-title-row">
+                <h1 class="nav-large">角色</h1>
+                <div class="nav-actions">
+                  <button class="glass-btn" data-action="add-persona" aria-label="添加角色">
+                    <svg class="icon"><use href="#i-plus"></use></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="scroll">
+              <div class="card" style="margin-top:4px">
+                <button class="row row--plain" data-action="open-chat" data-id="c4">
+                  <div class="avatar avatar--lg"><svg class="icon"><use href="#i-person"></use></svg></div>
+                  <div class="row-main">
+                    <div class="row-title" style="font-size:17px">Luma</div>
+                    <div class="row-sub">跟随全局设置 · Qwen2.5 0.5B</div>
+                    <div class="row-sub" style="color:var(--text3)">准确、友好、简洁的助手。按你当前使用的语言回复。</div>
+                  </div>
+                  <span class="chev"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+                </button>
+              </div>
+              <div class="section-title">内置角色预设</div>
+              <div class="card">
+                <div class="row row--plain">
+                  <div class="row-icon row-icon--purple"><svg class="icon"><use href="#i-sparkles"></use></svg></div>
+                  <div class="row-main"><div class="row-title">沉浸式角色扮演</div><div class="row-sub">第一人称回应，不替用户决定行动</div></div>
+                </div>
+                <div class="row row--plain">
+                  <div class="row-icon row-icon--green"><svg class="icon"><use href="#i-shield"></use></svg></div>
+                  <div class="row-main"><div class="row-title">温柔陪伴</div><div class="row-sub">先回应情绪，再给建议</div></div>
+                </div>
+                <div class="row row--plain">
+                  <div class="row-icon"><svg class="icon"><use href="#i-bolt"></use></svg></div>
+                  <div class="row-main"><div class="row-title">简洁助手</div><div class="row-sub">直给结论，列表不超过 5 条</div></div>
+                </div>
+                <div class="row row--plain">
+                  <div class="row-icon row-icon--orange"><svg class="icon"><use href="#i-compose"></use></svg></div>
+                  <div class="row-main"><div class="row-title">创作搭档</div><div class="row-sub">给出 2–3 个不同方向的方案</div></div>
+                </div>
+              </div>
+              <div class="footnote">角色与预设保存在本机 · 原型仅展示 Luma 的对话</div>
+            </div>
+          </section>
+
+          <!-- 本地模型（从「我的」进入） -->
+          <section class="view view--push" id="view-models">
+            <div class="nav-push">
+              <button class="chat-back" data-action="back" aria-label="返回">
+                <svg class="icon"><use href="#i-chevron-left"></use></svg>
+              </button>
+              <div class="nav-push-title">模型与 API</div>
+              <button class="nav-push-action" data-action="import-model" aria-label="导入模型">
+                <svg class="icon"><use href="#i-plus"></use></svg>
+              </button>
+            </div>
+            <div class="push-scroll" id="modelsScroll"><!-- JS 渲染 --></div>
+          </section>
+
+          <!-- 我的 -->
+          <section class="view view--root" id="view-profile">
+            <div class="nav-root">
+              <div class="nav-title-row">
+                <h1 class="nav-large">我的</h1>
+                <div class="nav-actions">
+                  <button class="glass-btn" data-action="open-settings" aria-label="竞赛功能设置">
+                    <svg class="icon"><use href="#i-sliders"></use></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="scroll" id="profileScroll"><!-- JS 渲染 --></div>
+          </section>
+
+          <!-- 聊天 -->
+          <section class="view view--push" id="view-chat">
+            <div class="chat-header">
+              <button class="chat-back" data-action="back" aria-label="返回">
+                <svg class="icon"><use href="#i-chevron-left"></use></svg>
+              </button>
+              <div class="chat-title-box">
+                <div class="avatar chat-head-avatar"><svg class="icon"><use href="#i-person"></use></svg></div>
+                <div class="chat-head-text">
+                  <div class="chat-head-name" id="chatHeadName">Luma</div>
+                  <div class="chat-head-sub" id="chatHeadSub">端云协同 · 自动</div>
+                </div>
+              </div>
+              <div class="chat-head-actions">
+                <button class="glass-btn" data-action="phone-call" aria-label="语音通话">
+                  <svg class="icon"><use href="#i-phone"></use></svg>
+                </button>
+                <button class="glass-btn" data-action="open-model-picker" aria-label="模型与设置">
+                  <svg class="icon"><use href="#i-sliders"></use></svg>
+                </button>
+              </div>
+            </div>
+            <div class="chat-scroll" id="chatScroll"></div>
+            <div class="composer-wrap">
+              <div class="route-row">
+                <button class="route-preview" id="routePreview" data-action="open-route">
+                  <i class="dot dot--auto"></i>
+                  <span>自动路由</span>
+                  <svg class="icon"><use href="#i-chevron-right"></use></svg>
+                </button>
+                <button class="demo-trigger" data-action="open-demo">演示输入</button>
+              </div>
+              <div class="composer-bar">
+                <button class="composer-add" data-action="composer-plus" aria-label="添加附件">
+                  <svg class="icon"><use href="#i-plus"></use></svg>
+                </button>
+                <div class="input-wrap">
+                  <textarea id="draft" rows="1" placeholder="发消息…" enterkeyhint="send"></textarea>
+                </div>
+                <button class="send-btn" id="sendBtn" data-action="send" aria-label="发送">
+                  <svg class="icon"><use href="#i-arrow-up"></use></svg>
+                </button>
+              </div>
+              <div class="composer-note">原型演示 · 内置模拟回复，不进行真实推理</div>
+            </div>
+          </section>
+
+          <!-- 竞赛功能设置 -->
+          <section class="view view--push" id="view-settings">
+            <div class="nav-push">
+              <button class="chat-back" data-action="back" aria-label="返回">
+                <svg class="icon"><use href="#i-chevron-left"></use></svg>
+              </button>
+              <div class="nav-push-title">竞赛功能</div>
+            </div>
+            <div class="push-scroll" id="settingsScroll"><!-- JS 渲染 --></div>
+          </section>
+        </main>
+        <nav class="dock" id="dock" aria-label="主导航">
+          <button class="dock-item is-active" data-tab="chats">
+            <svg class="icon"><use href="#i-chat"></use></svg><span>对话</span>
+          </button>
+          <button class="dock-item" data-tab="personas">
+            <svg class="icon"><use href="#i-person"></use></svg><span>角色</span>
+          </button>
+          <button class="dock-item" data-tab="profile">
+            <svg class="icon"><use href="#i-person-circle"></use></svg><span>我的</span>
+          </button>
+        </nav>
+
+        <div class="identity-strip" id="identityStrip">
+          <button class="identity-pill" data-action="open-identity">
+            <svg class="icon"><use href="#i-person"></use></svg>默认身份
+          </button>
+          <div class="identity-divider"></div>
+          <button class="identity-pill" data-action="open-appearance">
+            <svg class="icon"><use href="#i-bolt"></use></svg><span id="appearancePill">跟随系统</span>
+          </button>
+        </div>
+        <div class="sheet-backdrop" id="sheetBackdrop" data-action="close-sheet"></div>
+        <div class="sheet" id="sheet">
+          <div class="sheet-inner">
+            <div class="grabber"></div>
+            <button class="sheet-close" data-action="close-sheet" aria-label="关闭">
+              <svg class="icon"><use href="#i-xmark"></use></svg>
+            </button>
+            <div id="sheetBody"></div>
+          </div>
+        </div>
+
+        <div class="alert-backdrop" id="alertBackdrop"></div>
+        <div class="alert" id="alert">
+          <div class="alert-body" id="alertBody"></div>
+          <div class="alert-actions" id="alertActions"></div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="stage-foot">
+    <b>原型说明</b> · 所有模型回复、连接状态与延迟均为内置模拟，不加载模型、不发起网络请求。
+    双击本文件即可在浏览器打开，桌面端自动以手机外框居中展示。
+  </footer>
+</div>
+<script>
+'use strict';
+
+/* ================= 工具 ================= */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const icon = (name, cls = '') => `<svg class="icon ${cls}"><use href="#i-${name}"></use></svg>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const OUTER_W = 420, OUTER_H = 892;
+const AVAILABLE_MEM = 3072;
+
+const MODE_LABEL = {
+  auto:'自动', localPreferred:'优先本地', cloudPreferred:'优先云端',
+  localOnly:'仅本地', cloudOnly:'仅云端'
+};
+const MODE_HINT = {
+  auto:'自动：简单任务走本地，复杂任务走云端，两端都可用时再看网络与隐私。',
+  localPreferred:'本地优先：中等复杂度任务优先本地。',
+  cloudPreferred:'云端优先：中等复杂度任务优先云端。',
+  localOnly:'仅本地：绝不联网，本地模型未就绪时停止生成。',
+  cloudOnly:'仅云端：不使用本地模型；隐私策略为「禁止外传」且含敏感信息时停止生成。'
+};
+const POLICY_LABEL = {
+  localFirst:'本地优先', redact:'上传前脱敏', ask:'每次询问', localOnly:'禁止外传'
+};
+const POLICY_HINT = {
+  localFirst:'只要上下文含手机号、身份证、住址等敏感信息，就只交给本地模型。',
+  redact:'敏感片段替换为「[手机号1]」这类占位符，原文不出本机，回复展示前还原。',
+  ask:'内容需要出云时先暂停，等你授权。原型会展示完整的授权弹窗。',
+  localOnly:'含敏感信息时绝不发往云端，本地模型不可用则停止生成。'
+};
+const NETWORK_LABEL = { good:'良好', poor:'弱网', offline:'离线' };
+const NETWORK_DESC = { good:'网络良好', poor:'网络较差', offline:'网络不可用' };
+const COMPLEX_DEMO = '帮我一步步分析这段代码为什么报错，并给出完整的优化方案和实现步骤。代码是一个统计脚本，需要处理大约两万条记录，运行时出现 KeyError。请推导可能的原因，对比两种实现方式的统计口径、内存占用和执行时间，说明边界情况，并给出可以直接运行的示例、调试建议和回滚方案。最后把结论整理成一份清单，标注每一步的输入、输出和验证方式，方便我逐项 review 和复现问题。如果你认为现有信息不足，请先列出还需要我补充的字段，并给出一个可以立即执行的排查顺序，避免反复修改。请同时说明每一步的风险与回滚条件，并给出最终建议。';
+const REASON = {
+  BOTH_UNAVAILABLE:'本地与云端均不可用',
+  LOCAL_NOT_READY:'本地模型未就绪',
+  LOW_MEMORY:'可用内存不足以加载本地模型',
+  CLOUD_NOT_CONFIGURED:'未配置云端模型',
+  MODE_LOCAL_ONLY:'用户选择仅本地',
+  MODE_CLOUD_ONLY:'用户选择仅云端',
+  MODE_UNAVAILABLE:'用户选择的一端不可用',
+  PRIVACY_FORBIDS_CLOUD:'含敏感信息且策略为禁止外传',
+  PRIVACY_LOCAL_FIRST:'含敏感信息，本地优先',
+  PRIVACY_NEEDS_APPROVAL:'含敏感信息，需用户授权后才能上云',
+  NETWORK_OFFLINE:'网络不可用',
+  NETWORK_POOR:'网络较差',
+  USER_REQUESTED_LOCAL:'用户指定本地',
+  USER_REQUESTED_CLOUD:'用户指定云端',
+  TASK_SIMPLE:'任务简单，本地即可完成',
+  TASK_COMPLEX:'任务复杂度高，交给云端',
+  COST_SENSITIVE:'用户关注调用成本，优先本地',
+  MODE_PREFERENCE:'按手动偏好选择',
+  DEFAULT_CLOUD:'两端均可用，默认云端以保证质量'
+};
+
+/* ================= 初始数据 ================= */
+function initialModels() {
+  return [
+    { id:'smollm', name:'SmolLM2 135M', format:'GGUF', mb:105, size:'105 MB',
+      desc:'轻量英文模型，适合先体验本地聊天。', installed:true, downloading:null },
+    { id:'qwen', name:'Qwen2.5 0.5B', format:'GGUF', mb:491, size:'491 MB',
+      desc:'支持中文和英文，需要更多存储空间。', installed:true, downloading:null },
+    { id:'gemma2b', name:'Gemma 4 E2B', format:'LiteRT-LM', mb:2400, size:'2.4 GB',
+      desc:'通用对话版本，2.4 GB。', installed:false, downloading:null },
+    { id:'gemma4b', name:'Gemma 4 E4B', format:'LiteRT-LM', mb:3400, size:'3.4 GB',
+      desc:'更大的模型，3.4 GB。', installed:false, downloading:null }
+  ];
+}
+function initialConnections() {
+  return [
+    { id:'deepseek', name:'DeepSeek', model:'deepseek-flash', url:'api.deepseek.com', note:'OpenAI 兼容 · 已保存密钥' },
+    { id:'zhipu', name:'智谱 GLM', model:'glm-5.3', url:'open.bigmodel.cn', note:'OpenAI 兼容 · 已保存密钥' },
+    { id:'qwen', name:'通义千问', model:'qwen-plus', url:'dashscope.aliyuncs.com', note:'OpenAI 兼容 · 已保存密钥' }
+  ];
+}
+function seedRoute(target, modelName, reason, privacy) {
+  return { target, modelName, reasonLabels: reason, privacy: !!privacy, fallback:false, reasons: [], complexity: 0 };
+}
+function initialChats() {
+  return {
+    c1: {
+      id:'c1', persona:'Luma', title:'帮我把今天的会议要点整理成三条',
+      preview:'今天的会议可以压缩成三条…', time:'11 分钟前', sort: 1,
+      messages: [
+        { role:'user', text:'帮我把今天的会议要点整理成三条' },
+        { role:'assistant',
+          route: seedRoute('local', 'Qwen2.5 0.5B', ['任务简单，本地即可完成'], false),
+          text:'今天的会议可以压缩成三条：\n1. 周五前确认发布节奏和渠道。\n2. 隐私说明与模型清单同步更新。\n3. 下周一做一次端云回退演练。\n\n需要我按这个结构写成周报吗？' },
+        { role:'user', text:'顺便列一下去杭州两天的轻装清单' },
+        { role:'assistant',
+          route: seedRoute('local', 'Qwen2.5 0.5B', ['任务简单，本地即可完成'], false),
+          text:'两天一夜的轻装清单：\n· 证件、车票和充电宝放在随身小包\n· 换洗衣物两套、薄外套一件\n· 洗漱包、常用药、耳机\n· 20 寸登机箱足够，不必托运\n\n高铁上温差不大，外套放在座位边就好。' }
+      ]
+    },
+    c2: {
+      id:'c2', persona:'Luma', title:'提醒 13800138000 明天开会',
+      preview:'这条消息含手机号，按「本地优先」没有离开设备。', time:'今天 09:12', sort: 2,
+      messages: [
+        { role:'user', text:'帮我给 13800138000 发一条提醒短信，明天上午十点开会' },
+        { role:'assistant',
+          route: { target:'local', modelName:'Qwen2.5 0.5B', reasonLabels:['含敏感信息，本地优先'], privacy:true, fallback:false, reasons:['PRIVACY_LOCAL_FIRST'], complexity: 18 },
+          text:'收到。这条消息包含手机号，已按「本地优先」只在本机处理，没有发往云端。\n\n短信草稿：\n「提醒：明天上午 10:00 开会，请提前 10 分钟到会议室。」\n\n需要我把时间改成提前 15 分钟吗？' }
+      ]
+    },
+    c3: {
+      id:'c3', persona:'Luma', title:'写一段 300 字的产品发布公告',
+      preview:'【产品发布公告】我们很高兴地宣布…', time:'昨天', sort: 3,
+      messages: [
+        { role:'user', text:'写一段 300 字的产品发布公告，语气专业一点' },
+        { role:'assistant',
+          route: seedRoute('cloud', 'DeepSeek', ['任务复杂度高，交给云端'], false),
+          text:'【产品发布公告】\n\n我们很高兴地宣布，新版本现已正式上线。本次更新围绕端云协同、隐私保护和本地推理三项能力展开：常用任务在设备内完成，敏感信息默认不出设备；需要更强能力时，可在你授权后调用云端模型。\n\n即日起，所有用户均可通过应用内「模型管理」导入本地模型并体验离线对话。我们不会收集你的聊天内容，模型与密钥均由你自行管理。\n\n感谢每一位参与测试的用户。' }
+      ]
+    },
+    c4: {
+      id:'c4', persona:'Luma', title:'新对话',
+      preview:'点按开始对话', time:'12月14日', sort: 4,
+      messages: []
+    }
+  };
+}
+function initialState() {
+  return {
+    appearance: 'auto',
+    tab: 'chats',
+    chatMode: 'auto',
+    routeMode: 'auto',
+    modelSection: 'local',
+    downloadSource: 'hf-mirror',
+    policy: 'localFirst',
+    enabled: true,
+    fallback: true,
+    metrics: true,
+    loadGuard: true,
+    idleUnload: true,
+    network: 'good',
+    cloudFailure: false,
+    models: initialModels(),
+    activeLocalModel: 'qwen',
+    localLoaded: true,
+    loadingModel: null,
+    connections: initialConnections(),
+    activeConnection: 'deepseek',
+    testStatus: {},
+    testingConnection: null,
+    chats: initialChats(),
+    chatOrder: ['c1','c2','c3','c4'],
+    activeChatId: 'c1',
+    drafts: {},
+    generating: false,
+    genToken: 0,
+    pendingApproval: null,
+    lastDecision: null,
+    downloads: {},
+    timers: []
+  };
+}
+let state = initialState();
+
+/* 运行时引用 */
+let sheetOpen = false;
+let pushStack = [];
+let alertOpen = false;
+let toastTimer = null;
+let streamTimer = null;
+
+/* ================= 模型与网络状态 ================= */
+const currentModel = () => state.models.find(m => m.id === state.activeLocalModel) || null;
+const currentConnection = () => state.connections.find(c => c.id === state.activeConnection) || null;
+const requiredMemory = (mb) => Math.round(mb * 1.25 + 512);
+const memoryOkFor = (m) => !!m && AVAILABLE_MEM >= requiredMemory(m.mb);
+const localReady = () => {
+  const m = currentModel();
+  return !!m && m.installed && state.localLoaded && (memoryOkFor(m) || !state.loadGuard);
+};
+const localAvailable = () => localReady() && !!currentModel();
+const cloudReady = () => !!currentConnection();
+const effectiveMode = () => state.chatMode === 'local' ? 'localOnly'
+  : state.chatMode === 'cloud' ? 'cloudOnly' : state.routeMode;
+
+function schedule(fn, ms) {
+  const id = setTimeout(() => {
+    state.timers = state.timers.filter(t => t !== id);
+    fn();
+  }, ms);
+  state.timers.push(id);
+  return id;
+}
+function clearTimers() {
+  state.timers.forEach(clearTimeout);
+  state.timers = [];
+  if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+}
+/* ================= 敏感信息识别（与 PrivacyGuard 同款规则） ================= */
+const SENSITIVE_RULES = [
+  { kind:'idCard', label:'身份证号', severity:3,
+    re:/(?<![0-9A-Za-z])[1-9]\d{5}(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![0-9A-Za-z])/g },
+  { kind:'bankCard', label:'银行卡号', severity:3, re:/(?<!\d)62\d{14,17}(?!\d)/g },
+  { kind:'apiKey', label:'API 密钥', severity:3,
+    re:/\bsk-[A-Za-z0-9_-]{16,}\b|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{20,}\b|\bxai-[A-Za-z0-9]{20,}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g },
+  { kind:'password', label:'密码', severity:3,
+    re:/(?:密码|口令|password|passwd|pwd)\s*[:：=是为]\s*([^\s，,。；;、]{4,})/gi, group:1 },
+  { kind:'address', label:'住址', severity:2,
+    re:/(?:[\u4e00-\u9fa5]{2,8}(?:省|自治区))?[\u4e00-\u9fa5]{1,8}市[\u4e00-\u9fa5]{1,8}(?:区|县|旗)[\u4e00-\u9fa5]{1,12}(?:路|街|大道|巷|胡同)[\u4e00-\u9fa5A-Za-z0-9 ]{1,15}号(?:[\u4e00-\u9fa5A-Za-z0-9 ]{0,10}(?:小区|花园|公寓|栋|幢|单元|室|楼))?/g },
+  { kind:'phone', label:'手机号', severity:1, re:/(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g },
+  { kind:'email', label:'邮箱', severity:1, re:/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z])/g }
+];
+
+function scanSensitive(text) {
+  if (!text || !text.trim()) return [];
+  const found = [];
+  for (const rule of SENSITIVE_RULES) {
+    const re = new RegExp(rule.re.source, rule.re.flags.includes('g') ? rule.re.flags : rule.re.flags + 'g');
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const value = rule.group ? m[rule.group] : m[0];
+      if (!value) { re.lastIndex++; continue; }
+      const offset = rule.group ? Math.max(0, m[0].indexOf(value)) : 0;
+      const start = m.index + offset;
+      found.push({ kind:rule.kind, label:rule.label, severity:rule.severity, start, end:start + value.length, value });
+      if (m.index === re.lastIndex) re.lastIndex++;
+    }
+  }
+  found.sort((a, b) => b.severity - a.severity || a.start - b.start);
+  const kept = [];
+  for (const c of found) {
+    if (!kept.some(k => c.start < k.end && k.start < c.end)) kept.push(c);
+  }
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+function redactText(text, matches) {
+  if (!text || !matches.length) return { text: text || '', map: {} };
+  const counters = {};
+  const map = {};
+  let out = '', cursor = 0;
+  for (const match of matches) {
+    const n = (counters[match.kind] || 0) + 1;
+    counters[match.kind] = n;
+    const token = `[${match.label}${n}]`;
+    map[token] = match.value;
+    out += text.slice(cursor, match.start) + token;
+    cursor = match.end;
+  }
+  return { text: out + text.slice(cursor), map };
+}
+
+function kindSummary(matches) {
+  const map = new Map();
+  matches.forEach(m => map.set(m.label, (map.get(m.label) || 0) + 1));
+  return Array.from(map.entries()).map(([label, count]) => ({ label, count }));
+}
+
+function estimateComplexity(text, needsTools = false) {
+  const input = text || '';
+  const lower = input.toLowerCase();
+  let score = Math.min(40, Math.floor(input.length / 50));
+  if (input.length >= 6000) score += 15;
+  if (needsTools) score += 25;
+  const markers = ['代码','函数','算法','报错','调试','证明','推导','对比','分析','综述','论文','统计','优化','实现','review','debug'];
+  score += Math.min(5, markers.filter(m => lower.includes(m)).length) * 3;
+  const depth = ['仔细','深入','详细','一步步','逐','step by step','thorough'];
+  if (depth.some(m => lower.includes(m))) score += 5;
+  return clamp(score, 0, 100);
+}
+
+/* ================= 端云路由（与 EdgeCloudRouter 同款顺序） ================= */
+function decide(text, opts = {}) {
+  const currentText = text || '';
+  const context = opts.context || currentText;
+  const matches = scanSensitive(context);
+  const currentMatches = scanSensitive(currentText);
+  const sensitive = matches.length > 0;
+  const mode = opts.mode || effectiveMode();
+  const policy = opts.policy || state.policy;
+  const env = Object.assign({
+    network: state.network,
+    availableMemoryMb: AVAILABLE_MEM,
+    localModelMb: currentModel() ? currentModel().mb : 0,
+    localModelReady: localReady(),
+    cloudReady: cloudReady(),
+    memoryBypass: !state.loadGuard
+  }, opts.env || {});
+  const memOk = env.localModelMb > 0 && env.availableMemoryMb >= requiredMemory(env.localModelMb);
+  const localOk = !!env.localModelReady && (memOk || !!env.memoryBypass);
+  const cOk = !!env.cloudReady;
+  const forbidden = sensitive && policy === 'localOnly';
+  const complexity = estimateComplexity(currentText, false);
+  const localReason = (env.localModelMb > 0 && env.localModelReady && !memOk && !env.memoryBypass)
+    ? 'LOW_MEMORY' : 'LOCAL_NOT_READY';
+  const localModelName = opts.localModelName || (currentModel() ? currentModel().name : '本地模型');
+  const cloudName = opts.cloudModelName || (currentConnection() ? currentConnection().name : '云端模型');
+
+  function make(target, codes, extra = {}) {
+    const redactInfo = target === 'cloud' && sensitive
+      ? redactText(currentText, currentMatches) : { text: currentText, map: {} };
+    return Object.assign({
+      target,
+      reasonCodes: codes,
+      reasonLabels: codes.map(c => REASON[c] || c),
+      modelName: target === 'local' ? localModelName : cloudName,
+      complexity,
+      mode,
+      policy,
+      network: env.network,
+      matches,
+      currentMatches,
+      sensitive,
+      redacted: target === 'cloud' && sensitive,
+      redactPreview: redactInfo.text,
+      redactMap: redactInfo.map,
+      needsApproval: false,
+      allowFallback: false,
+      localOk,
+      cloudOk: cOk,
+      memOk,
+      localModelMb: env.localModelMb,
+      requiredMemoryMb: requiredMemory(env.localModelMb),
+      text: currentText,
+      context
+    }, extra);
+  }
+  function cloud(codes) {
+    const needsApproval = sensitive && policy === 'ask';
+    return make('cloud', codes, {
+      needsApproval,
+      allowFallback: state.fallback && policy !== 'ask'
+    });
+  }
+  function local(codes) {
+    return make('local', codes, { allowFallback: state.fallback });
+  }
+  function blocked(codes) {
+    return make('blocked', codes);
+  }
+
+  if (!state.enabled && !opts.enforce) {
+    if (cOk) {
+      const d = cloud([]);
+      d.reasonLabels = ['端云协同已关闭，沿用原版行为'];
+      return d;
+    }
+    if (localOk) {
+      const d = local([]);
+      d.reasonLabels = ['端云协同已关闭，沿用原版行为'];
+      return d;
+    }
+    return blocked([localReason, 'CLOUD_NOT_CONFIGURED', 'BOTH_UNAVAILABLE']);
+  }
+  if (!localOk && !cOk) return blocked([localReason, 'CLOUD_NOT_CONFIGURED', 'BOTH_UNAVAILABLE']);
+
+  if (mode === 'localOnly') {
+    if (!localOk) return blocked(['MODE_LOCAL_ONLY', localReason, 'MODE_UNAVAILABLE']);
+    return local(['MODE_LOCAL_ONLY']);
+  }
+  if (mode === 'cloudOnly') {
+    if (forbidden) return blocked(['MODE_CLOUD_ONLY', 'PRIVACY_FORBIDS_CLOUD']);
+    if (!cOk) return blocked(['MODE_CLOUD_ONLY', 'CLOUD_NOT_CONFIGURED', 'MODE_UNAVAILABLE']);
+    return cloud(['MODE_CLOUD_ONLY']);
+  }
+
+  if (!localOk) {
+    if (forbidden) return blocked([localReason, 'PRIVACY_FORBIDS_CLOUD']);
+    if (env.network === 'offline') {
+      return blocked([localReason, 'NETWORK_OFFLINE', 'BOTH_UNAVAILABLE']);
+    }
+    const codes = [localReason];
+    if (env.network === 'poor') codes.push('NETWORK_POOR');
+    return cloud(codes);
+  }
+  if (!cOk) return local(['CLOUD_NOT_CONFIGURED']);
+
+  if (sensitive && policy === 'localFirst') return local(['PRIVACY_LOCAL_FIRST']);
+  if (sensitive && policy === 'localOnly') return local(['PRIVACY_FORBIDS_CLOUD']);
+  if (env.network === 'offline') return local(['NETWORK_OFFLINE']);
+  if (env.network === 'poor') return local(['NETWORK_POOR']);
+  // 「每次询问」：只要内容可能出云且检出敏感信息，就先暂停等待授权。
+  if (sensitive && policy === 'ask' && cOk) return cloud(['PRIVACY_NEEDS_APPROVAL']);
+
+  if (complexity >= 60) return cloud(['TASK_COMPLEX']);
+  if (complexity < 25) return local(['TASK_SIMPLE']);
+  if (mode === 'localPreferred') return local(['MODE_PREFERENCE']);
+  if (mode === 'cloudPreferred') return cloud(['MODE_PREFERENCE']);
+  return cloud(['DEFAULT_CLOUD']);
+}
+
+function routeDotClass(d) {
+  if (!d || d.target === 'blocked') return 'dot--blocked';
+  return d.target === 'local' ? 'dot--local' : 'dot--cloud';
+}
+function shortReason(d) {
+  if (!d || !d.reasonLabels.length) return d && d.target === 'blocked' ? '已拦截' : '';
+  return d.reasonLabels[0];
+}
+function routePreviewText(d) {
+  if (!d) return '自动路由';
+  if (!state.enabled) return '端云协同已关闭';
+  if (d.target === 'blocked') return '将阻止生成 · ' + shortReason(d);
+  if (d.target === 'local') {
+    return '本地 · ' + d.modelName + ' · ' + (d.sensitive ? '敏感内容不出设备' : shortReason(d));
+  }
+  return '云端 · ' + d.modelName + (shortReason(d) ? ' · ' + shortReason(d) : '') + (d.needsApproval ? ' · 需授权' : '');
+}
+function modeSummary() {
+  return MODE_LABEL[effectiveMode()] || '自动';
+}
+/* ================= 根页面渲染 ================= */
+function renderChatList() {
+  const q = ($('#chatSearch')?.value || '').trim().toLowerCase();
+  const rows = state.chatOrder
+    .map(id => state.chats[id])
+    .filter(c => c)
+    .filter(c => !q || (c.title + ' ' + c.preview + ' ' + c.persona).toLowerCase().includes(q));
+  const box = $('#chatList');
+  if (!rows.length) {
+    box.innerHTML = `<div class="row row--plain"><div class="row-main" style="padding:28px 6px;text-align:center">
+      <div class="row-title" style="color:var(--text2)">没有找到相关对话</div>
+      <div class="row-sub">换个关键词，或新建一个对话</div></div></div>`;
+    return;
+  }
+  box.innerHTML = rows.map(c => {
+    const preview = c.preview || '点按开始对话';
+    return `<button class="chat-row" data-action="open-chat" data-id="${c.id}">
+      <div class="avatar"><svg class="icon"><use href="#i-person"></use></svg></div>
+      <div class="chat-main">
+        <div class="chat-top"><div class="chat-name">${esc(c.title)}</div><div class="chat-time">${esc(c.time)}</div></div>
+        <div class="chat-preview">${esc(preview)}</div>
+      </div>
+      <span class="chev"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+    </button>`;
+  }).join('');
+}
+function renderModels(resetScroll = false) {
+  const scroll = $('#modelsScroll');
+  const top = scroll ? scroll.scrollTop : 0;
+  const section = state.modelSection || 'local';
+  const installed = state.models.filter(m => m.installed);
+  const available = state.models.filter(m => !m.installed);
+  const modeBtn = (mode, label) =>
+    `<button class="${state.chatMode === mode ? 'is-on' : ''}" data-action="set-chat-mode" data-mode="${mode}">${label}</button>`;
+  const installedHTML = installed.map(m => {
+    const active = m.id === state.activeLocalModel;
+    const loading = state.loadingModel === m.id;
+    const ok = memoryOkFor(m);
+    let side = '';
+    if (loading) side = `<div class="spinner"></div><span class="row-sub">加载中</span>`;
+    else if (active && state.localLoaded) side = `<span class="badge badge--green">已加载</span><span class="model-check">${icon('check-circle')}</span>`;
+    else side = `<span class="mini-btn">${active ? '加载' : '使用'}</span>`;
+    return `<button class="model-row" data-action="select-model" data-id="${m.id}">
+      <div class="row-icon ${active ? '' : 'row-icon--gray'}">${icon('cpu')}</div>
+      <div class="model-main">
+        <div class="model-name">${esc(m.name)} ${active ? '<span class="badge badge--blue">当前</span>' : ''}</div>
+        <div class="model-meta">${m.format} · ${m.size} · 需要 ${requiredMemory(m.mb)} MB 可用内存</div>
+        <div class="model-desc">${esc(m.desc)}${ok ? '' : ' · 当前可用内存不足'}</div>
+      </div>
+      <div class="model-side">${side}</div>
+    </button>`;
+  }).join('') || `<div class="row row--plain"><div class="row-main" style="padding:16px 0"><div class="row-title" style="color:var(--text2)">还没有已安装的模型</div><div class="row-sub">到「在线下载」选择一个模型开始</div></div></div>`;
+
+  const availableHTML = available.map(m => {
+    const dl = state.downloads[m.id];
+    const downloading = dl !== undefined && dl !== null;
+    return `<button class="model-row" data-action="download-model" data-id="${m.id}" ${downloading ? 'disabled' : ''}>
+      <div class="row-icon row-icon--gray">${icon('download')}</div>
+      <div class="model-main">
+        <div class="model-name">${esc(m.name)}</div>
+        <div class="model-meta">${m.format} · ${m.size} · 需要 ${requiredMemory(m.mb)} MB 可用内存</div>
+        <div class="model-desc">${esc(m.desc)}${memoryOkFor(m) ? '' : ' · 当前可用内存不足'}</div>
+        ${downloading ? `<div class="progress-track"><div class="progress-fill" style="width:${dl}%"></div></div>` : ''}
+      </div>
+      <div class="model-side">${downloading ? `<span class="row-sub">${dl}%</span>` : `<span class="mini-btn">下载</span>`}</div>
+    </button>`;
+  }).join('') || `<div class="row row--plain"><div class="row-main" style="padding:16px 0"><div class="row-title" style="color:var(--text2)">全部模型已安装</div><div class="row-sub">可在「本地模型」中切换使用</div></div></div>`;
+
+  const seg = `<div class="segmented" style="margin:12px 14px 2px">
+    <button class="${section === 'local' ? 'is-on' : ''}" data-action="set-model-section" data-value="local">本地模型</button>
+    <button class="${section === 'downloads' ? 'is-on' : ''}" data-action="set-model-section" data-value="downloads">在线下载</button>
+  </div>`;
+
+  const localHTML = `
+    <div class="section-title">回复来源</div>
+    <div class="segmented segmented--small" style="margin:0 14px">${modeBtn('auto','自动')}${modeBtn('local','本地')}${modeBtn('cloud','云端')}</div>
+    <div class="hint" style="margin:8px 20px 0">自动模式按隐私、网络与任务复杂度选路；手动切换会作为本轮硬约束。</div>
+
+    <div class="section-title">已安装</div>
+    <div class="card">${installedHTML}</div>
+
+    <div style="margin-top:10px">${cloudSectionHTML()}</div>
+
+    <div class="notice-box notice-box--purple" style="margin-top:10px">
+      ${icon('shield')}
+      <div>端云协同开启时，即使当前回复来源是云端，也会保持本地模型加载，以便云端失败时回退。</div>
+    </div>
+
+    <div class="section-title">更多</div>
+    <div class="card">
+      <button class="row row--plain" data-action="open-model-settings">
+        <div class="row-icon">${icon('gear')}</div>
+        <div class="row-main"><div class="row-title">模型设置</div><div class="row-sub">温度、上下文长度与系统提示词</div></div>
+        <span class="row-value">默认</span><span class="chev">${icon('chevron-right')}</span>
+      </button>
+      <button class="row row--plain" data-action="voice-models">
+        <div class="row-icon row-icon--green">${icon('waveform')}</div>
+        <div class="row-main"><div class="row-title">语音模型</div><div class="row-sub">端上转写，不经过云端</div></div>
+        <span class="chev">${icon('chevron-right')}</span>
+      </button>
+      <button class="row row--plain" data-action="token-stats">
+        <div class="row-icon row-icon--orange">${icon('chart')}</div>
+        <div class="row-main"><div class="row-title">Token 用量统计</div><div class="row-sub">仅统计本机生成的 token</div></div>
+        <span class="row-value">2841 tokens</span><span class="chev">${icon('chevron-right')}</span>
+      </button>
+    </div>
+    <div class="footnote">模型文件保存在本机 · 下载与加载为原型模拟，不会写入磁盘</div>`;
+
+  const downloadsHTML = `
+    <div class="notice-box" style="margin-top:10px">
+      ${icon('download')}
+      <div>下载源与 SHA-256 校验为原型模拟，不发起真实下载；真机安装时会完整校验文件。</div>
+    </div>
+    <div class="section-title">下载源</div>
+    <div class="card">
+      ${[
+        ['hf-mirror','HF-Mirror 镜像','国内推荐，文件与 Hugging Face 官方完全一致'],
+        ['hf','Hugging Face 官方','海外直连，中国大陆可能需要代理'],
+        ['modelscope','ModelScope 魔搭','国内直连，已验证 .litertlm 文件与官方一致']
+      ].map(([id, title, sub]) => `<button class="row row--plain" data-action="set-download-source" data-value="${id}">
+        <div class="row-icon ${state.downloadSource === id ? 'row-icon--green' : 'row-icon--gray'}">${icon('network')}</div>
+        <div class="row-main"><div class="row-title">${title}</div><div class="row-sub">${sub}</div></div>
+        ${state.downloadSource === id ? `<span class="model-check">${icon('check-circle')}</span>` : ''}
+      </button>`).join('')}
+    </div>
+    <div class="section-title">可下载模型</div>
+    <div class="card">${availableHTML}</div>
+    <div class="footnote">下载完成后完全离线运行 · 原型不写入磁盘</div>`;
+
+  scroll.innerHTML = seg + (section === 'downloads' ? downloadsHTML : localHTML);
+  scroll.scrollTop = resetScroll ? 0 : top;
+}
+
+function cloudSectionHTML() {
+  const conn = currentConnection();
+  const rows = state.connections.map(c => {
+    const active = c.id === state.activeConnection;
+    const testing = state.testingConnection === c.id;
+    const status = state.testStatus[c.id];
+    const statusText = testing ? '正在测试…' : (status || '尚未测试连接');
+    return `<div class="cloud-row-wrap">
+      <button class="cloud-head" data-action="select-connection" data-id="${c.id}">
+        <span class="cloud-radio ${active ? 'is-on' : ''}"></span>
+        <div class="row-main">
+          <div class="row-title">${esc(c.name)} ${active ? '<span class="badge badge--blue">当前</span>' : ''}</div>
+          <div class="cloud-model">${esc(c.model)} · ${esc(c.url)}</div>
+        </div>
+      </button>
+      <div class="cloud-actions">
+        <button class="cloud-test" data-action="test-connection" data-id="${c.id}" ${testing ? 'disabled' : ''}>
+          ${icon('network')}测试连接
+        </button>
+        ${testing ? '<div class="spinner"></div>' : ''}
+      </div>
+      <div class="cloud-status ${status ? 'is-ok' : ''}">${esc(statusText)}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    ${state.cloudFailure ? `<div class="notice-box notice-box--red">
+      ${icon('bolt')}<div><b>演示环境：云端请求将失败</b><br>用于验证自动回退。可在「竞赛功能 → 演示环境」关闭。</div>
+    </div>` : ''}
+    <div class="card">
+      <div class="settings-pad" style="padding-bottom:7px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="row-main">
+            <div class="row-title" style="font-size:15px;font-weight:600">云端 API</div>
+            <div class="row-sub">${conn ? '当前 ' + esc(conn.name) + ' · ' + esc(conn.model) : '未配置'} · 仅在路由允许出网时调用</div>
+          </div>
+          <span class="badge ${cloudReady() ? 'badge--green' : 'badge--red'}">${state.cloudFailure ? '演示故障' : (cloudReady() ? '可用' : '不可用')}</span>
+        </div>
+      </div>
+      ${rows}
+      <button class="row row--plain" data-action="open-settings" style="border-top:.5px solid var(--line)">
+        <div class="row-icon row-icon--purple">${icon('shield')}</div>
+        <div class="row-main"><div class="row-title">路由与隐私</div><div class="row-sub">${state.enabled ? '已开启' : '已关闭'} · ${MODE_LABEL[state.routeMode]} · ${POLICY_LABEL[state.policy]}</div></div>
+        <span class="chev">${icon('chevron-right')}</span>
+      </button>
+    </div>
+    <div class="notice-box" style="margin-top:10px">
+      ${icon('network')}
+      <div>连接测试与延迟均为内置模拟，不会向服务商发起真实请求，也不会读取钥匙串。</div>
+    </div>`;
+}
+function renderProfile() {
+  const model = currentModel();
+  const conn = currentConnection();
+  const appearanceBtns = [['auto','跟随系统'],['light','浅色'],['dark','深色']].map(([v, label]) =>
+    `<button class="${state.appearance === v ? 'is-on' : ''}" data-action="set-appearance" data-value="${v}">${label}</button>`
+  ).join('');
+
+  $('#profileScroll').innerHTML = `
+    <div class="profile-card">
+      <div class="avatar avatar--lg avatar--identity">${icon('person')}</div>
+      <div class="row-main">
+        <div class="profile-name">默认身份</div>
+        <div class="profile-sub">会话、记忆与朋友圈按身份隔离<br>数据只保存在这台设备</div>
+        <span class="badge badge--purple">${icon('lock')} 本机数据</span>
+      </div>
+      <span class="chev">${icon('chevron-right')}</span>
+    </div>
+
+    <div class="section-title">外观</div>
+    <div class="segmented">${appearanceBtns}</div>
+
+    <div class="section-title">模型与隐私</div>
+    <div class="card">
+      <button class="row row--plain" data-action="open-models">
+        <div class="row-icon">${icon('cpu')}</div>
+        <div class="row-main"><div class="row-title">模型与 API</div><div class="row-sub">${model ? esc(model.name) : '未选择本地模型'}${conn ? ' · 云端 ' + esc(conn.name) : ' · 云端未配置'}</div></div>
+        <span class="row-value">${localReady() ? '已加载' : '未加载'}</span>
+        <span class="chev">${icon('chevron-right')}</span>
+      </button>
+      <button class="row row--plain" data-action="open-settings">
+        <div class="row-icon row-icon--purple">${icon('shield')}</div>
+        <div class="row-main"><div class="row-title">竞赛功能</div><div class="row-sub">端云协同 · 隐私策略 · 演示环境</div></div>
+        <span class="row-value">${state.enabled ? POLICY_LABEL[state.policy] : '已关闭'}</span>
+        <span class="chev">${icon('chevron-right')}</span>
+      </button>
+    </div>
+
+    <div class="section-title">本地推理</div>
+    <div class="card">
+      <div class="row row--plain">
+        <div class="row-icon row-icon--orange">${icon('cpu')}</div>
+        <div class="row-main"><div class="row-title">加载前内存预检</div><div class="row-sub">低于「模型 1.25 倍 + 512 MB」时拒绝加载</div></div>
+        <button class="switch ${state.loadGuard ? 'is-on' : ''}" data-action="toggle-setting" data-key="loadGuard" aria-pressed="${state.loadGuard}"></button>
+      </div>
+      <div class="row row--plain">
+        <div class="row-icon row-icon--gray">${icon('refresh')}</div>
+        <div class="row-main"><div class="row-title">后台闲置卸载</div><div class="row-sub">后台闲置后释放模型内存，回前台重新加载</div></div>
+        <button class="switch ${state.idleUnload ? 'is-on' : ''}" data-action="toggle-setting" data-key="idleUnload" aria-pressed="${state.idleUnload}"></button>
+      </div>
+    </div>
+
+    <div class="section-title">关于</div>
+    <div class="card">
+      <div class="row row--plain">
+        <div class="row-icon row-icon--gray">${icon('doc')}</div>
+        <div class="row-main"><div class="row-title">版本</div><div class="row-sub">Genn AI 竞赛版</div></div>
+        <span class="row-value">0.11.3-challenge-cup</span>
+      </div>
+      <button class="row row--plain" data-action="about-prototype">
+        <div class="row-icon">${icon('info')}</div>
+        <div class="row-main"><div class="row-title">原型说明</div><div class="row-sub">单文件 HTML · 数据为内置模拟</div></div>
+        <span class="chev">${icon('chevron-right')}</span>
+      </button>
+      <button class="row row--plain" data-action="reset-demo">
+        <div class="row-icon row-icon--red">${icon('refresh')}</div>
+        <div class="row-main"><div class="row-title" style="color:var(--red)">重置演示数据</div><div class="row-sub">恢复初始会话、模型与路由设置</div></div>
+      </button>
+    </div>
+    <div class="footnote">Genn AI 竞赛版 · iOS 界面交互原型<br>不包含真实模型推理、网络请求与系统权限</div>`;
+}
+
+function renderRoot() {
+  renderChatList();
+  renderModels();
+  renderProfile();
+  $('#appearancePill').textContent = state.appearance === 'auto' ? '跟随系统'
+    : (state.appearance === 'light' ? '浅色' : '深色');
+}
+/* ================= 聊天渲染 ================= */
+function currentChat() {
+  return state.chats[state.activeChatId] || null;
+}
+
+function routeTagHTML(route) {
+  if (!route) return '';
+  let cls = 'route-tag--local', iconName = 'cpu', label = '', sub = '';
+  if (route.fallback) {
+    cls = 'route-tag--fallback'; iconName = 'refresh';
+    label = '云端失败 → 本地回退';
+    sub = route.modelName || '';
+  } else if (route.target === 'local') {
+    iconName = route.privacy ? 'shield' : 'cpu';
+    cls = route.privacy ? 'route-tag--privacy' : 'route-tag--local';
+    label = '本地 · ' + (route.modelName || '本地模型');
+    sub = route.privacy ? '敏感内容未出设备' : (route.reasonLabels?.[0] || route.reasons?.[0] || '');
+  } else if (route.target === 'cloud') {
+    iconName = 'cloud'; cls = 'route-tag--cloud';
+    label = '云端 · ' + (route.modelName || '云端模型');
+    sub = (route.reasonLabels?.[0] || route.reasons?.[0] || '') + (route.needsApproval ? ' · 需授权' : '');
+  } else {
+    cls = 'route-tag--blocked'; iconName = 'shield';
+    label = '已拦截';
+    sub = route.reasonLabels?.[0] || route.reasons?.[0] || '';
+  }
+  return `<div class="route-tag ${cls}">${icon(iconName)}<span>${esc(label)}</span>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`;
+}
+
+function welcomeHTML() {
+  return `<div class="welcome">
+    <div class="welcome-title">聊聊今天吧</div>
+    <p class="welcome-sub">一个想法，一件小事，或一句想说的话。</p>
+    <div class="welcome-label">试试这样开始</div>
+    <button class="suggest" data-action="fill-draft" data-text="今天过得怎么样？">今天过得怎么样？</button>
+    <button class="suggest" data-action="fill-draft" data-text="我有一个想法，想听听你的意见">我有一个想法，想听听你的意见</button>
+    <button class="suggest" data-action="fill-draft" data-text="陪我随便聊一会儿吧">陪我随便聊一会儿吧</button>
+    <div class="welcome-label" style="margin-top:18px">原型演示</div>
+    <div class="demo-chips">
+      <button class="demo-chip" data-action="fill-draft" data-text="帮我给 13800138000 发一条提醒短信，明天上午十点开会">含手机号</button>
+      <button class="demo-chip" data-action="fill-draft" data-text="${esc(COMPLEX_DEMO)}">复杂任务</button>
+      <button class="demo-chip" data-action="fill-draft" data-text="今天天气怎么样，给我一个简短的出行建议">简单问答</button>
+    </div>
+  </div>`;
+}
+
+function renderMessages() {
+  const chat = currentChat();
+  if (!chat) return '';
+  if (!chat.messages.length) return welcomeHTML();
+  const list = chat.messages.map(m => {
+    if (m.role === 'notice') {
+      const tone = m.tone === 'privacy' ? 'notice--privacy' : (m.tone === 'warn' ? 'notice--warn' : '');
+      return `<div class="notice ${tone}">${esc(m.text)}</div>`;
+    }
+    if (m.role === 'user') {
+      return `<div class="msg msg--user"><div class="bubble bubble--user">${esc(m.text)}</div></div>`;
+    }
+    const showTyping = m.streaming && !m.text;
+    const footer = m.footer || (m.streaming ? '正在生成…' : '原型演示 · 内置模拟回复');
+    return `<div class="msg msg--assistant">
+      ${routeTagHTML(m.route)}
+      <div class="bubble bubble--a ${m.error ? 'bubble--error' : ''}">${showTyping ? '<span class="typing"><i></i><i></i><i></i></span>' : ''}<span id="${m.streaming ? 'streamText' : ''}">${esc(m.text)}</span></div>
+      <div class="msg-foot">${m.error ? icon('info') : icon('shield')}${esc(footer)}</div>
+    </div>`;
+  }).join('');
+  return `<div class="date-divider">今天 14:06</div>${list}<div class="chat-spacer"></div>`;
+}
+
+function renderChat() {
+  const chat = currentChat();
+  if (!chat) return;
+  $('#chatHeadSub').textContent = `${MODE_LABEL[effectiveMode()] || '自动'} · ${POLICY_LABEL[state.policy]}`;
+  const scroll = $('#chatScroll');
+  scroll.innerHTML = renderMessages();
+  const draft = $('#draft');
+  draft.value = state.drafts[chat.id] || '';
+  autoGrow(draft);
+  updateRoutePreview();
+  updateSendButton();
+  requestAnimationFrame(scrollToBottom);
+}
+
+function scrollToBottom() {
+  const el = $('#chatScroll');
+  if (el) el.scrollTop = el.scrollHeight;
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(94, el.scrollHeight) + 'px';
+}
+
+function updateSendButton() {
+  const btn = $('#sendBtn');
+  if (!btn) return;
+  btn.classList.toggle('is-stop', state.generating);
+  btn.innerHTML = state.generating ? icon('stop') : icon('arrow-up');
+  btn.setAttribute('aria-label', state.generating ? '停止生成' : '发送');
+}
+
+function updateRoutePreview() {
+  const pill = $('#routePreview');
+  if (!pill) return;
+  const draft = ($('#draft')?.value || '').trim();
+  if (!draft) {
+    const mode = effectiveMode();
+    const dot = mode === 'localOnly' ? 'dot--local' : (mode === 'cloudOnly' ? 'dot--cloud' : 'dot--auto');
+    const model = currentModel();
+    const conn = currentConnection();
+    const target = mode === 'localOnly'
+      ? (model ? '本地 · ' + model.name : '本地 · 未选择模型')
+      : mode === 'cloudOnly'
+        ? (conn ? '云端 · ' + conn.name : '云端 · 未配置')
+        : '自动路由 · ' + POLICY_LABEL[state.policy];
+    pill.innerHTML = `<i class="dot ${dot}"></i><span>${esc(target)}</span>${icon('chevron-right')}`;
+    return;
+  }
+  const chat = currentChat();
+  const context = chat ? chat.messages.slice(-8).map(m => m.text || '').join('\n') + '\n' + draft : draft;
+  const d = decide(draft, { context });
+  state.lastDecision = d;
+  pill.innerHTML = `<i class="dot ${routeDotClass(d)}"></i><span>${esc(routePreviewText(d))}</span>${icon('chevron-right')}`;
+}
+/* ================= 模拟回复 ================= */
+function buildReply(text, d, opts = {}) {
+  const prefix = opts.fallback ? '云端请求没有成功，已按回退策略改用本地模型。\n\n' : '';
+  const kinds = kindSummary(d.matches);
+  const kindText = kinds.map(k => `${k.label} ×${k.count}`).join('、');
+  const lower = (text || '').toLowerCase();
+
+  if (d.sensitive) {
+    if (d.target === 'local') {
+      const current = d.currentMatches.length > 0;
+      const head = current
+        ? `收到。这条消息包含${kindText}，按「${POLICY_LABEL[d.policy]}」只在本机处理，没有发往云端。`
+        : `当前上下文里保留着${kindText}，按「${POLICY_LABEL[d.policy]}」本轮仍在本机处理。`;
+      let body = '需要我继续整理成更短的版本吗？';
+      if (/短信|提醒|开会/.test(text)) {
+        body = '短信草稿：\n「提醒：明天上午 10:00 开会，请提前 10 分钟到会议室。」\n\n需要我把时间改成提前 15 分钟吗？';
+      } else if (/身份证|证件/.test(text)) {
+        body = '号码只在本机用于核对格式，没有写进任何外发请求。需要我把它替换成占位符再继续吗？';
+      } else if (/地址|住址/.test(text)) {
+        body = '地址只在本机参与整理。如果要发给云端，建议只保留「城市 + 区域」这一级。';
+      }
+      const extra = d.choiceLocal ? '\n\n（已按你的选择，本次未授权上云。）' : '';
+      return prefix + head + '\n\n' + body + extra;
+    }
+    if (d.target === 'cloud' && d.redacted) {
+      const token = Object.keys(d.redactMap)[0] || '[敏感信息1]';
+      const original = d.redactMap[token] || '';
+      const restored = original ? `；回复在本机还原为 ${original}` : '';
+      let body = '内容已按你的授权处理。';
+      if (/短信|提醒|开会/.test(text)) {
+        body = '短信草稿：\n「提醒：明天上午 10:00 开会，请提前 10 分钟到会议室。」';
+      }
+      return `${prefix}已按你的授权处理。发往云端前，${kindText} 被替换为 ${token}${restored}。\n\n${body}`;
+    }
+  }
+
+  if (/会议|要点|周报/.test(text)) {
+    return prefix + '今天的会议可以压缩成三条：\n1. 周五前确认发布节奏和渠道。\n2. 隐私说明与模型清单同步更新。\n3. 下周一做一次端云回退演练。\n\n需要我按这个结构写成周报吗？';
+  }
+  if (/公告|文案|发布/.test(text)) {
+    return prefix + '【产品发布公告】\n\n我们很高兴地宣布，新版本现已正式上线。本次更新围绕端云协同、隐私保护和本地推理三项能力展开：常用任务在设备内完成，敏感信息默认不出设备；需要更强能力时，可在你授权后调用云端模型。\n\n即日起，所有用户均可通过应用内「模型管理」导入本地模型并体验离线对话。我们不会收集你的聊天内容，模型与密钥均由你自行管理。\n\n感谢每一位参与测试的用户。';
+  }
+  if (/代码|函数|报错|调试|算法/.test(text)) {
+    return prefix + '可以改成一次遍历，避免重复扫描：\n\nconst counts = new Map();\nfor (const item of list) {\n  counts.set(item, (counts.get(item) || 0) + 1);\n}\n\n如果 list 很大，先确认内存上限；需要按出现次数排序时，再把 Map 转成数组排序。这样也更方便在本地模型上运行。';
+  }
+  if (/天气|出行/.test(text)) {
+    return prefix + '今天多云转晴，最高 18°C，早晚偏凉。出门带一件薄外套就够了；如果骑车，注意下午的偏北风。';
+  }
+  if (/杭州|清单|行李/.test(text)) {
+    return prefix + '两天一夜的轻装清单：\n· 证件、车票和充电宝放在随身小包\n· 换洗衣物两套、薄外套一件\n· 洗漱包、常用药、耳机\n· 20 寸登机箱足够，不必托运\n\n高铁上温差不大，外套放在座位边就好。';
+  }
+  if (/你好|在吗|谢谢/.test(text)) {
+    return prefix + '我在。你可以直接说想做的事，我会先给结论，再补必要的步骤。';
+  }
+  return prefix + '我先把你的问题拆成两部分：现在能确定的事实，以及还需要补充的信息。\n\n如果你愿意，可以再给我一个具体例子，我会按「结论 → 理由 → 下一步」的结构回答。';
+}
+
+/* ================= 发送与生成 ================= */
+function sendMessage() {
+  const chat = currentChat();
+  const ta = $('#draft');
+  if (!chat || !ta) return;
+  const text = ta.value.trim();
+  if (!text) return;
+  if (state.generating) { stopGeneration(); return; }
+
+  chat.messages.push({ role:'user', text });
+  state.drafts[chat.id] = '';
+  ta.value = '';
+  autoGrow(ta);
+  if (chat.title === '新对话') chat.title = text.slice(0, 36);
+  chat.preview = text;
+  chat.time = '刚刚';
+  state.chatOrder = [chat.id, ...state.chatOrder.filter(id => id !== chat.id)];
+
+  const context = chat.messages.slice(-9).map(m => m.text || '').join('\n');
+  const d = decide(text, { context });
+  state.lastDecision = d;
+
+  renderChat();
+  renderChatList();
+
+  if (d.target === 'blocked') {
+    const reasonText = d.reasonLabels.join('；');
+    chat.messages.push({
+      role:'assistant', error:true, footer:'已阻止 · 未生成内容',
+      route:{ target:'blocked', modelName:'—', reasonLabels:d.reasonLabels },
+      text:`本次没有生成内容。\n\n原因：${reasonText}\n\n可以切换到可用的本地模型，或在「竞赛功能」里调整路由与隐私策略。`
+    });
+    chat.preview = '已阻止生成：' + (d.reasonLabels[0] || '');
+    renderChat();
+    renderChatList();
+    toast('路由已阻止本次生成');
+    return;
+  }
+  if (d.needsApproval) {
+    state.pendingApproval = { d, text, chatId: chat.id };
+    showApprovalDialog(d, text);
+    return;
+  }
+  startGeneration(d, text, chat);
+}
+
+function showApprovalDialog(d, text) {
+  const chips = kindSummary(d.matches).map(k => `${k.label} ×${k.count}`);
+  const actions = [];
+  if (d.localOk) actions.push({ label:'仅在本机处理', action:'approve-local', style:'primary' });
+  actions.push({ label:'脱敏后允许上云', action:'approve-cloud' });
+  actions.push({ label:'取消', action:'approve-cancel', style:'cancel' });
+  showAlert({
+    icon:'shield', iconClass:'',
+    title:'检测到敏感信息',
+    message:`这条内容需要出云，但策略「每次询问」要求先获得你的授权。${d.localOk ? '' : '\n当前本地模型不可用，只能选择脱敏上云或取消。'}`,
+    chips,
+    preview:'脱敏后上云的内容预览：\n' + d.redactPreview.slice(0, 160),
+    actions
+  });
+}
+
+function startGeneration(d, text, chat) {
+  state.generating = true;
+  const token = ++state.genToken;
+  updateSendButton();
+  const msg = {
+    role:'assistant', text:'', route:d, streaming:true,
+    footer: d.target === 'cloud' ? '正在连接云端…' : '正在通过本地模型生成…'
+  };
+  chat.messages.push(msg);
+  renderChat();
+
+  if (d.target === 'cloud' && state.cloudFailure) {
+    schedule(() => {
+      if (token !== state.genToken) return;
+      if (d.allowFallback && localReady()) {
+        const fallback = Object.assign({}, d, {
+          target:'local', modelName: currentModel().name,
+          reasonLabels:['云端请求失败，自动回退'], fallback:true,
+          needsApproval:false, redacted:false, allowFallback:false
+        });
+        msg.route = fallback;
+        msg.footer = '正在通过本地模型生成…';
+        const idx = chat.messages.indexOf(msg);
+        if (idx >= 0) {
+          chat.messages.splice(idx, 0, {
+            role:'notice', tone:'warn',
+            text:'云端请求失败（模拟），已按回退策略改用本地模型。'
+          });
+        }
+        renderChat();
+        runStream(fallback, text, msg, chat, token, true);
+      } else {
+        failGeneration(msg, chat, d, token);
+      }
+    }, 1050);
+    return;
+  }
+  schedule(() => {
+    if (token !== state.genToken) return;
+    runStream(d, text, msg, chat, token, false);
+  }, d.target === 'cloud' ? 700 : 480);
+}
+
+function runStream(d, text, msg, chat, token, fallback) {
+  if (token !== state.genToken) return;
+  const full = buildReply(text, d, { fallback });
+  let i = 0;
+  const step = Math.max(1, Math.ceil(full.length / 85));
+  msg.footer = d.target === 'cloud' ? '正在通过云端模型生成…' : '正在通过本地模型生成…';
+  streamTimer = setInterval(() => {
+    if (token !== state.genToken) {
+      clearInterval(streamTimer); streamTimer = null; return;
+    }
+    i = Math.min(full.length, i + step);
+    msg.text = full.slice(0, i);
+    const node = $('#streamText');
+    if (node) node.textContent = msg.text;
+    const typing = $('.typing', $('#chatScroll'));
+    if (typing && msg.text) typing.style.display = 'none';
+    scrollToBottom();
+    if (i >= full.length) {
+      clearInterval(streamTimer); streamTimer = null;
+      msg.streaming = false;
+      msg.footer = '原型演示 · 内置模拟回复';
+      state.generating = false;
+      chat.preview = msg.text.replace(/\n/g, ' ').slice(0, 46);
+      chat.time = '刚刚';
+      state.drafts[chat.id] = $('#draft') ? $('#draft').value : '';
+      renderChat();
+      renderChatList();
+    }
+  }, 24);
+}
+
+function failGeneration(msg, chat, d, token) {
+  if (token !== state.genToken) return;
+  msg.streaming = false;
+  msg.error = true;
+  msg.footer = '生成失败';
+  msg.route = { target:'blocked', modelName:'—', reasonLabels:['云端请求失败'] };
+  msg.text = '云端请求失败。\n\n' + (state.fallback ? '本地模型未就绪，无法回退。' : '自动回退已关闭。')
+    + '\n请在「本地模型」加载一个模型，或检查云端连接后重试。';
+  state.generating = false;
+  chat.preview = '云端请求失败';
+  renderChat();
+  renderChatList();
+  toast('云端请求失败（模拟）');
+}
+
+function stopGeneration() {
+  state.genToken++;
+  if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+  state.generating = false;
+  const chat = currentChat();
+  if (chat) {
+    const last = [...chat.messages].reverse().find(m => m.role === 'assistant' && m.streaming);
+    if (last) {
+      last.streaming = false;
+      last.stopped = true;
+      last.footer = '已停止 · 已保留已生成内容';
+    }
+  }
+  renderChat();
+  toast('已停止生成');
+}
+/* ================= 竞赛功能设置 ================= */
+const SCENARIOS = [
+  { id:'offline-local', title:'离线本地', sub:'网络离线，本地模型已就绪',
+    text:'今天天气怎么样，给我一个简短的出行建议。',
+    env:{ network:'offline', availableMemoryMb:6000, localModelMb:500, localModelReady:true, cloudReady:true, memoryBypass:false },
+    mode:'auto', policy:'localFirst', localModelName:'Qwen2.5 0.5B', cloudModelName:'DeepSeek' },
+  { id:'cloud-online', title:'普通联网云端', sub:'网络良好，本地模型未就绪',
+    text:'帮我写一段 300 字的产品发布公告。',
+    env:{ network:'good', availableMemoryMb:6000, localModelMb:0, localModelReady:false, cloudReady:true, memoryBypass:false },
+    mode:'auto', policy:'localFirst', localModelName:'Qwen2.5 0.5B', cloudModelName:'DeepSeek' },
+  { id:'blocked-sensitive-offline', title:'敏感离线拦截', sub:'含手机号、网络离线、本地模型未就绪',
+    text:'帮我给 13800138000 发一条提醒短信。',
+    env:{ network:'offline', availableMemoryMb:6000, localModelMb:0, localModelReady:false, cloudReady:true, memoryBypass:false },
+    mode:'auto', policy:'localFirst', localModelName:'Qwen2.5 0.5B', cloudModelName:'DeepSeek' }
+];
+
+function scenarioDecision(s) {
+  return decide(s.text, {
+    context:s.text, mode:s.mode, policy:s.policy, env:s.env,
+    localModelName:s.localModelName, cloudModelName:s.cloudModelName, enforce:true
+  });
+}
+
+function toggleRow(key, title, sub, iconName, tone) {
+  return `<div class="row row--plain">
+    <div class="row-icon ${tone || ''}">${icon(iconName)}</div>
+    <div class="row-main"><div class="row-title">${title}</div><div class="row-sub">${sub}</div></div>
+    <button class="switch ${state[key] ? 'is-on' : ''}" data-action="toggle-setting" data-key="${key}" aria-pressed="${state[key]}"></button>
+  </div>`;
+}
+
+function renderSettings() {
+  const scroll = $('#settingsScroll');
+  const top = scroll ? scroll.scrollTop : 0;
+  const modeChips = Object.entries(MODE_LABEL).map(([value, label]) =>
+    `<button class="chip ${state.routeMode === value ? 'is-on' : ''}" data-action="set-route-mode" data-value="${value}">${label}</button>`
+  ).join('');
+  const policyChips = Object.entries(POLICY_LABEL).map(([value, label]) =>
+    `<button class="chip ${state.policy === value ? 'is-on' : ''}" data-action="set-policy" data-value="${value}">${label}</button>`
+  ).join('');
+  const netButtons = Object.entries(NETWORK_LABEL).map(([value, label]) =>
+    `<button class="${state.network === value ? 'is-on' : ''}" data-action="set-network" data-value="${value}">${label}</button>`
+  ).join('');
+
+  const scenarioHTML = SCENARIOS.map(s => {
+    const d = scenarioDecision(s);
+    const badge = d.target === 'local' ? 'badge--green' : d.target === 'cloud' ? 'badge--blue' : 'badge--red';
+    const targetLabel = d.target === 'local' ? '本地' : d.target === 'cloud' ? '云端' : '已拦截';
+    const reasons = d.reasonLabels.slice(0, 2).map(r => `<span>${esc(r)}</span>`).join('');
+    return `<button class="scenario" data-action="scenario" data-id="${s.id}">
+      <div class="scenario-top">
+        <span class="badge ${badge}">${targetLabel}</span>
+        <span class="scenario-title">${esc(s.title)}</span>
+      </div>
+      <p>${esc(s.sub)}</p>
+      <div class="scenario-reasons">${reasons}</div>
+      <div class="scenario-foot"><span>固定演示配置：自动 · 本地优先</span><span>查看决策 ${icon('chevron-right')}</span></div>
+    </button>`;
+  }).join('');
+
+  scroll.innerHTML = `
+    <div class="settings-hero">
+      <div class="hero-icon">${icon('shield')}</div>
+      <h2>端云协同</h2>
+      <p>隐私优先于云端偏好。含敏感信息时，即使选择「优先云端」也会留在本机；需要出云时先按策略脱敏或请求授权。</p>
+      <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+        <span class="badge ${state.enabled ? 'badge--green' : 'badge--red'}">${state.enabled ? '已开启' : '已关闭'}</span>
+        <span class="badge badge--blue">${MODE_LABEL[state.routeMode]}</span>
+        <span class="badge badge--purple">${POLICY_LABEL[state.policy]}</span>
+      </div>
+    </div>
+
+    <div class="section-title">路由</div>
+    <div class="card">
+      ${toggleRow('enabled','端云协同','按隐私、网络、任务复杂度决定走本地还是云端；关闭后沿用原版行为','shield','row-icon--purple')}
+      <div class="settings-pad" style="border-top:.5px solid var(--line)">
+        <div class="settings-label">路由模式</div>
+        <div class="chips">${modeChips}</div>
+        <p class="hint">${MODE_HINT[state.routeMode]}</p>
+      </div>
+      <div style="border-top:.5px solid var(--line)">
+        ${toggleRow('fallback','失败自动回退','云端请求失败且本地模型就绪时，改用本地重新生成','refresh','row-icon--orange')}
+      </div>
+    </div>
+
+    <div class="section-title">隐私保护</div>
+    <div class="card">
+      <div class="settings-pad">
+        <div class="settings-label">敏感信息处理策略</div>
+        <div class="chips">${policyChips}</div>
+        <p class="hint">${POLICY_HINT[state.policy]}</p>
+      </div>
+      <div class="row row--plain" style="border-top:.5px solid var(--line)">
+        <div class="row-icon row-icon--purple">${icon('lock')}</div>
+        <div class="row-main"><div class="row-title">识别范围</div><div class="row-sub">本轮输入 + 最近 8 条上下文；手机号、身份证、银行卡、住址、邮箱、密钥与密码</div></div>
+      </div>
+    </div>
+
+    <div class="section-title">本地推理优化</div>
+    <div class="card">
+      ${toggleRow('loadGuard','加载前内存预检','可用内存低于「模型 1.25 倍 + 512 MB」时拒绝加载','cpu','row-icon--orange')}
+      <div style="border-top:.5px solid var(--line)">
+        ${toggleRow('idleUnload','后台闲置卸载','退到后台闲置后释放模型内存，回到前台自动重新加载','refresh','row-icon--gray')}
+      </div>
+    </div>
+
+    <div class="section-title">演示环境</div>
+    <div class="card">
+      <div class="settings-pad">
+        <div class="settings-label">网络状态</div>
+        <div class="segmented segmented--small" style="margin:0">${netButtons}</div>
+        <p class="hint">当前：${NETWORK_DESC[state.network]} · 影响路由与云端可用性。</p>
+      </div>
+      <div style="border-top:.5px solid var(--line)">
+        ${toggleRow('cloudFailure','模拟云端故障','开启后，下一次云端请求会失败，用于演示自动回退','bolt','row-icon--red')}
+      </div>
+      <div style="border-top:.5px solid var(--line)">
+        ${toggleRow('metrics','记录生成指标','记录路由目标、复杂度与是否回退；不含对话原文','chart','row-icon--green')}
+      </div>
+    </div>
+
+    <div class="section-title">三场景演示</div>
+    ${scenarioHTML}
+
+    <p class="footnote">演示结果由内置规则实时计算，不加载模型、不发起网络请求，也不写入实验数据。</p>`;
+  scroll.scrollTop = top;
+}
+/* ================= 浮层 ================= */
+function showSheet(html) {
+  $('#sheetBody').innerHTML = html;
+  $('#sheet').classList.add('is-open');
+  $('#sheetBackdrop').classList.add('is-open');
+  sheetOpen = true;
+}
+function closeSheet() {
+  $('#sheet').classList.remove('is-open');
+  $('#sheetBackdrop').classList.remove('is-open');
+  sheetOpen = false;
+}
+let alertDismissible = true;
+function showAlert(opts) {
+  const cls = opts.iconClass ? 'alert-icon--' + opts.iconClass : '';
+  $('#alertBody').innerHTML = `
+    <div class="alert-icon ${cls}">${icon(opts.icon || 'info')}</div>
+    <div class="alert-title">${esc(opts.title)}</div>
+    ${opts.message ? `<div class="alert-msg">${esc(opts.message)}</div>` : ''}
+    ${opts.chips && opts.chips.length ? `<div class="alert-chips">${opts.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+    ${opts.preview ? `<div class="alert-preview">${esc(opts.preview)}</div>` : ''}`;
+  $('#alertActions').innerHTML = (opts.actions || [{ label:'知道了', action:'close-alert' }]).map(a =>
+    `<button class="alert-btn ${a.style === 'primary' ? 'alert-btn--primary' : ''} ${a.style === 'cancel' ? 'alert-btn--cancel' : ''} ${a.style === 'danger' ? 'alert-btn--danger' : ''}" data-action="${a.action}">${esc(a.label)}</button>`
+  ).join('');
+  alertDismissible = opts.dismissible !== false;
+  $('#alertBackdrop').classList.add('is-open');
+  $('#alert').classList.add('is-open');
+  alertOpen = true;
+}
+function closeAlert() {
+  $('#alertBackdrop').classList.remove('is-open');
+  $('#alert').classList.remove('is-open');
+  alertOpen = false;
+}
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('is-on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-on'), 2200);
+}
+
+function modelPickerHTML() {
+  const m = currentModel();
+  const c = currentConnection();
+  const opt = (mode, value, title, sub, ic) => `<button class="option ${state.chatMode === mode ? 'is-on' : ''}" data-action="set-chat-mode" data-mode="${mode}">
+    <div class="option-icon">${icon(ic)}</div>
+    <div class="option-main"><div class="option-title">${title}</div><div class="option-sub">${sub}</div></div>
+    ${state.chatMode === mode ? `<span class="option-check">${icon('check')}</span>` : ''}
+  </button>`;
+  return `<h3>回复模型</h3>
+    <div class="option-list">
+      ${opt('auto','auto','自动路由','按隐私、网络与任务复杂度选择，推荐','sparkles')}
+      ${opt('local','local','本地模型', m ? `${esc(m.name)} · ${state.localLoaded ? '已加载' : '未加载'} · ${m.size}` : '尚未选择模型','cpu')}
+      ${opt('cloud','cloud','云端模型', c ? `${esc(c.name)} · ${esc(c.model)}` : '尚未配置连接','cloud')}
+    </div>
+    <div class="sheet-note">当前策略：${POLICY_LABEL[state.policy]}。含敏感信息时，路由可能改走本地或暂停等待授权。</div>
+    <button class="wide-btn" data-action="go-tab" data-tab="models">打开模型与 API</button>
+    <button class="wide-btn wide-btn--gray" data-action="open-settings" style="margin-top:7px">调整路由与隐私策略</button>`;
+}
+
+function demoSheetHTML() {
+  const items = [
+    ['简单问答', '今天天气怎么样，给我一个简短的出行建议。', '通常走本地'],
+    ['含手机号', '帮我给 13800138000 发一条提醒短信，明天上午十点开会', '触发隐私策略'],
+    ['复杂任务', COMPLEX_DEMO, '复杂度升高，倾向云端'],
+    ['上下文敏感', '刚才那个号码你再确认一下，顺便提醒我明天开会', '历史含敏感信息']
+  ];
+  return `<h3>演示输入</h3>
+    <div class="option-list">
+      ${items.map(([title, text, note]) => `<button class="option" data-action="fill-draft-close" data-text="${esc(text)}">
+        <div class="option-icon">${icon('compose')}</div>
+        <div class="option-main"><div class="option-title">${title}</div><div class="option-sub">${esc(note)}</div></div>
+        <span class="chev">${icon('chevron-right')}</span>
+      </button>`).join('')}
+    </div>
+    <button class="wide-btn" data-action="demo-fallback">模拟云端故障并填入复杂任务</button>
+    <div class="sheet-note" style="margin-top:10px">这些文本只会填入输入框，不会自动发送。发送后可在回复上方看到实际路由。</div>`;
+}
+
+function appearanceSheetHTML() {
+  const btns = [['auto','跟随系统'],['light','浅色'],['dark','深色']].map(([v, l]) =>
+    `<button class="${state.appearance === v ? 'is-on' : ''}" data-action="set-appearance" data-value="${v}">${l}</button>`
+  ).join('');
+  return `<h3>外观</h3>
+    <div class="segmented" style="margin:0 0 12px">${btns}</div>
+    <div class="option-list">
+      <div class="option">
+        <div class="option-icon">${icon('person')}</div>
+        <div class="option-main"><div class="option-title">默认身份</div><div class="option-sub">会话、记忆与朋友圈按身份隔离</div></div>
+        <span class="badge badge--purple">当前</span>
+      </div>
+    </div>
+    <div class="sheet-note">浅色与深色都按 iOS 语义色与 Luma 渐变背景还原；跟随系统会读取浏览器外观。</div>
+    <button class="wide-btn" data-action="close-sheet">完成</button>`;
+}
+
+function identitySheetHTML() {
+  return `<h3>身份</h3>
+    <div class="option-list">
+      <div class="option is-on">
+        <div class="avatar avatar--sm avatar--identity">${icon('person')}</div>
+        <div class="option-main"><div class="option-title">默认身份</div><div class="option-sub">数据只保存在这台设备</div></div>
+        <span class="option-check">${icon('check')}</span>
+      </div>
+    </div>
+    <div class="sheet-note">切换身份会影响会话、记忆与朋友圈的可见范围。原型只保留默认身份，避免伪造多身份数据。</div>
+    <button class="wide-btn" data-action="close-sheet">完成</button>`;
+}
+function routeSheetHTML(d, sampleText, opts = {}) {
+  const isLocal = d.target === 'local';
+  const isBlocked = d.target === 'blocked';
+  const heroCls = isBlocked ? 'route-hero--blocked' : (isLocal ? 'route-hero--local' : 'route-hero--cloud');
+  const heroTitle = isBlocked ? '已拦截' : (isLocal ? '本地模型' : '云端模型');
+  const heroSub = isBlocked
+    ? (d.reasonLabels[0] || '本次没有生成内容')
+    : d.modelName + ' · ' + (isLocal ? '端上推理' : 'OpenAI 兼容');
+  const heroTag = isBlocked ? '无法生成' : (isLocal ? (d.sensitive ? '敏感内容未出设备' : '本地') : (d.needsApproval ? '需授权' : '云端'));
+  const reasons = d.reasonLabels.length ? d.reasonLabels : ['当前配置下无额外原因'];
+  const kinds = kindSummary(d.matches);
+  const outChars = d.target === 'cloud' ? d.text.length : 0;
+
+  const sensitiveBlock = d.sensitive ? `<div class="sheet-block"><b>检测到的敏感信息</b><br>${kinds.map(k => `${esc(k.label)} ×${k.count}`).join('、')}<br>${d.target === 'cloud' ? '出云前已替换为占位符，回复展示时在本机还原。' : '本次没有离开设备。'}</div>` : '';
+
+  const redactBlock = d.target === 'cloud' && d.redacted ? `<div class="sheet-block"><b>出云内容预览（已脱敏）</b><br>${esc(d.redactPreview.slice(0, 220))}</div>` : '';
+
+  const approvalBlock = d.needsApproval ? `<div class="notice-box notice-box--orange" style="margin:0 0 12px">
+    ${icon('lock')}<div>策略「每次询问」：这条内容需要你授权后才能上云。发送时会弹出授权框。</div>
+  </div>` : '';
+
+  const scenarioNote = opts.scenario ? `<div class="notice-box notice-box--purple" style="margin:0 0 12px">
+    ${icon('info')}<div><b>${esc(opts.scenario.title)}</b><br>${esc(opts.scenario.sub)}</div>
+  </div>` : '';
+
+  return `<h3>${opts.scenario ? '场景决策' : '本次路由'}</h3>
+    ${scenarioNote}
+    <div class="route-hero ${heroCls}">
+      <div class="route-hero-icon">${icon(isBlocked ? 'shield' : (isLocal ? 'cpu' : 'cloud'))}</div>
+      <div class="route-hero-main">
+        <div class="route-hero-title">${heroTitle}</div>
+        <div class="route-hero-sub">${esc(heroSub)}</div>
+      </div>
+      <span class="route-hero-tag">${esc(heroTag)}</span>
+    </div>
+    <div class="kv-grid">
+      <div class="kv"><span>隐私策略</span><b>${POLICY_LABEL[d.policy]}</b></div>
+      <div class="kv"><span>网络</span><b>${NETWORK_LABEL[d.network] || d.network}</b></div>
+      <div class="kv"><span>任务复杂度</span><b>${d.complexity} / 100</b></div>
+      <div class="kv"><span>出云字符</span><b>${outChars}</b></div>
+    </div>
+    <div class="reason-list">
+      ${reasons.map(r => `<div class="reason-item ${isBlocked ? 'reason-item--blocked' : ''}">${icon(isBlocked ? 'xmark' : 'check')}<span>${esc(r)}</span></div>`).join('')}
+    </div>
+    ${approvalBlock}
+    ${sensitiveBlock}
+    ${redactBlock}
+    <button class="wide-btn" data-action="open-settings">调整路由与隐私设置</button>
+    <div class="sheet-foot">由 EdgeCloudRouter 同款规则在浏览器内计算 · 原型不发起真实请求<br>${sampleText ? '本次输入：' + esc(sampleText.slice(0, 42)) : ''}</div>`;
+}
+
+function openRouteSheet() {
+  const chat = currentChat();
+  const draft = ($('#draft')?.value || '').trim();
+  let d;
+  if (!draft && state.lastDecision) {
+    d = state.lastDecision;
+  } else {
+    const sample = draft || '你好';
+    const context = chat
+      ? chat.messages.slice(-8).map(m => m.text || '').join('\n') + '\n' + sample
+      : sample;
+    d = decide(sample, { context });
+    state.lastDecision = d;
+  }
+  showSheet(routeSheetHTML(d, draft || d.text || '', {}));
+}
+
+function openScenarioSheet(id) {
+  const s = SCENARIOS.find(x => x.id === id);
+  if (!s) return;
+  const d = scenarioDecision(s);
+  showSheet(routeSheetHTML(d, s.text, { scenario:s }));
+}
+/* ================= 导航与主题 ================= */
+function applyTheme() {
+  const dark = state.appearance === 'dark' ||
+    (state.appearance === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  $('#screen').dataset.theme = dark ? 'dark' : 'light';
+  const pill = $('#appearancePill');
+  if (pill) pill.textContent = state.appearance === 'auto' ? '跟随系统' : (state.appearance === 'light' ? '浅色' : '深色');
+}
+
+function updateDock() {
+  $$('.dock-item').forEach(b => b.classList.toggle('is-active', b.dataset.tab === state.tab));
+}
+
+function resetPushes() {
+  $$('.view--push').forEach(v => v.classList.remove('is-active'));
+  $$('.view--root').forEach(v => v.classList.remove('is-behind'));
+  pushStack = [];
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  closeSheet();
+  closeAlert();
+  resetPushes();
+  $$('.view--root').forEach(v => {
+    v.classList.toggle('is-active', v.id === 'view-' + tab);
+  });
+  $('#app').classList.remove('chrome-hidden');
+  $('#screen').classList.remove('chrome-hidden');
+  $('#identityStrip').classList.toggle('is-hidden', tab !== 'chats');
+  updateDock();
+  renderRoot();
+}
+
+function pushView(name) {
+  if (!name) return;
+  const root = $('#view-' + state.tab);
+  if (root) root.classList.add('is-behind');
+  const prev = pushStack[pushStack.length - 1];
+  if (prev === name) return;
+  if (prev) $('#view-' + prev).classList.remove('is-active');
+  pushStack.push(name);
+  $('#view-' + name).classList.add('is-active');
+  $('#app').classList.add('chrome-hidden');
+  $('#screen').classList.add('chrome-hidden');
+}
+
+function popView() {
+  if (sheetOpen) { closeSheet(); return; }
+  if (!pushStack.length) return;
+  const current = pushStack.pop();
+  $('#view-' + current).classList.remove('is-active');
+  if (pushStack.length) {
+    $('#view-' + pushStack[pushStack.length - 1]).classList.add('is-active');
+    return;
+  }
+  $$('.view--root').forEach(v => v.classList.remove('is-behind'));
+  $('#app').classList.remove('chrome-hidden');
+  $('#screen').classList.remove('chrome-hidden');
+  $('#identityStrip').classList.toggle('is-hidden', state.tab !== 'chats');
+  updateDock();
+  if (state.tab === 'chats') renderChatList();
+}
+
+function openChat(id) {
+  if (!state.chats[id]) return;
+  state.tab = 'chats';
+  state.activeChatId = id;
+  state.lastDecision = null;
+  resetPushes();
+  $$('.view--root').forEach(v => {
+    v.classList.toggle('is-active', v.id === 'view-chats');
+  });
+  updateDock();
+  renderChat();
+  pushView('chat');
+}
+
+function openModelsScreen() {
+  closeSheet();
+  closeAlert();
+  state.modelSection = 'local';
+  renderModels(true);
+  pushView('models');
+}
+
+function openSettingsScreen() {
+  closeSheet();
+  closeAlert();
+  renderSettings();
+  pushView('settings');
+}
+
+/* ================= 操作 ================= */
+function selectModel(id) {
+  const m = state.models.find(x => x.id === id);
+  if (!m) return;
+  if (!m.installed) { toast('请先下载该模型'); return; }
+  if (state.loadingModel) return;
+  if (m.id === state.activeLocalModel && state.localLoaded) {
+    toast(`当前正在使用 ${m.name}`);
+    return;
+  }
+  if (!memoryOkFor(m) && state.loadGuard) {
+    showAlert({
+      icon:'cpu', iconClass:'orange',
+      title:'可用内存不足',
+      message:`加载 ${m.name} 约需 ${requiredMemory(m.mb)} MB 可用内存，当前只有 ${AVAILABLE_MEM} MB。已按「加载前内存预检」阻止本次加载。`,
+      chips:[`模型 ${m.size}`, `需要 ${requiredMemory(m.mb)} MB`, `可用 ${AVAILABLE_MEM} MB`],
+      actions:[{ label:'知道了', action:'close-alert' }, { label:'关闭内存预检', action:'disable-load-guard' }]
+    });
+    return;
+  }
+  state.activeLocalModel = m.id;
+  state.localLoaded = false;
+  state.loadingModel = m.id;
+  state.chatMode = 'auto';
+  renderRoot();
+  if ($('#view-chat').classList.contains('is-active')) renderChat();
+  schedule(() => {
+    state.loadingModel = null;
+    state.localLoaded = true;
+    renderRoot();
+    if ($('#view-chat').classList.contains('is-active')) renderChat();
+    toast(`已加载 ${m.name}`);
+  }, 900);
+}
+
+function downloadModel(id) {
+  const m = state.models.find(x => x.id === id);
+  if (!m || m.installed) return;
+  if (state.downloads[id] !== undefined && state.downloads[id] !== null) return;
+  state.downloads[id] = 4;
+  renderModels();
+  const step = () => {
+    if (state.downloads[id] === undefined || state.downloads[id] === null) return;
+    const next = Math.min(100, state.downloads[id] + 16);
+    state.downloads[id] = next;
+    if (next >= 100) {
+      m.installed = true;
+      delete state.downloads[id];
+      renderModels();
+      toast(`已下载并校验 ${m.name}（模拟）`);
+    } else {
+      renderModels();
+      schedule(step, 150);
+    }
+  };
+  schedule(step, 150);
+}
+
+function selectConnection(id) {
+  if (!state.connections.some(c => c.id === id)) return;
+  state.activeConnection = id;
+  state.chatMode = 'auto';
+  renderRoot();
+  if ($('#view-chat').classList.contains('is-active')) renderChat();
+  const c = currentConnection();
+  toast(`已切换到 ${c.name} · ${c.model}`);
+}
+
+function testConnection(id) {
+  if (state.testingConnection) return;
+  state.testingConnection = id;
+  renderModels();
+  schedule(() => {
+    state.testingConnection = null;
+    state.testStatus[id] = '连接正常 · 模拟延迟 186 ms';
+    renderModels();
+    toast('连接测试完成（模拟）');
+  }, 950);
+}
+
+function approveLocal() {
+  const p = state.pendingApproval;
+  closeAlert();
+  state.pendingApproval = null;
+  if (!p) return;
+  if (!localReady()) {
+    showAlert({ icon:'cpu', iconClass:'orange', title:'本地模型未就绪', message:'请先在「本地模型」加载一个模型，或选择脱敏后上云。', actions:[{ label:'知道了', action:'close-alert' }] });
+    return;
+  }
+  const localD = Object.assign({}, p.d, {
+    target:'local', modelName: currentModel().name,
+    reasonLabels:['已按你的选择仅在本机处理'],
+    reasonCodes:['PRIVACY_NEEDS_APPROVAL'],
+    redacted:false, needsApproval:false, allowFallback:false, choiceLocal:true
+  });
+  startGeneration(localD, p.text, state.chats[p.chatId]);
+}
+
+function approveCloud() {
+  const p = state.pendingApproval;
+  closeAlert();
+  state.pendingApproval = null;
+  if (!p) return;
+  const cloudD = Object.assign({}, p.d, {
+    needsApproval:false, allowFallback:false, authorized:true,
+    reasonLabels:['已授权，脱敏后上云']
+  });
+  startGeneration(cloudD, p.text, state.chats[p.chatId]);
+}
+
+function cancelApproval() {
+  const p = state.pendingApproval;
+  closeAlert();
+  state.pendingApproval = null;
+  if (!p) return;
+  const chat = state.chats[p.chatId];
+  if (chat) {
+    chat.messages.push({ role:'notice', tone:'privacy', text:'已取消发送：未授权内容上云，原文仍只保留在本机。' });
+    chat.preview = '已取消发送：未授权内容上云';
+    renderChat();
+    renderChatList();
+  }
+  toast('已取消本次发送');
+}
+
+function resetDemo() {
+  clearTimers();
+  closeSheet();
+  closeAlert();
+  state = initialState();
+  applyTheme();
+  setTab('chats');
+  renderRoot();
+  toast('演示数据已重置');
+}
+
+function fillDraft(text, close) {
+  const chat = currentChat();
+  if (!chat) return;
+  const ta = $('#draft');
+  if (!ta) return;
+  ta.value = text;
+  state.drafts[chat.id] = text;
+  autoGrow(ta);
+  updateRoutePreview();
+  if (close) closeSheet();
+  requestAnimationFrame(() => {
+    scrollToBottom();
+    ta.focus();
+    const len = ta.value.length;
+    ta.setSelectionRange(len, len);
+  });
+}
+
+/* ================= 事件 ================= */
+document.addEventListener('click', (e) => {
+  const actionEl = e.target.closest('[data-action]');
+  if (actionEl) {
+    const action = actionEl.dataset.action;
+    const ds = actionEl.dataset;
+    switch (action) {
+      case 'toast': toast(ds.msg || '原型演示'); break;
+      case 'new-chat': {
+        const id = 'c' + Date.now();
+        state.chats[id] = { id, persona:'Luma', title:'新对话', preview:'点按开始对话', time:'刚刚', messages:[] };
+        state.chatOrder.unshift(id);
+        openChat(id);
+        toast('已新建对话');
+        break;
+      }
+      case 'open-chat': openChat(ds.id); break;
+      case 'back': popView(); break;
+      case 'send': if (state.generating) stopGeneration(); else sendMessage(); break;
+      case 'open-model-picker': showSheet(modelPickerHTML()); break;
+      case 'open-route': openRouteSheet(); break;
+      case 'open-demo': showSheet(demoSheetHTML()); break;
+      case 'fill-draft': fillDraft(ds.text, false); break;
+      case 'fill-draft-close': fillDraft(ds.text, true); break;
+      case 'demo-fallback':
+        state.cloudFailure = true;
+        state.chatMode = 'auto';
+        closeSheet();
+        renderRoot();
+        fillDraft(COMPLEX_DEMO, false);
+        toast('已开启模拟云端故障，发送后查看回退');
+        break;
+      case 'set-chat-mode':
+        state.chatMode = ds.mode;
+        closeSheet();
+        renderRoot();
+        if ($('#view-chat').classList.contains('is-active')) renderChat();
+        toast('回复来源：' + (ds.mode === 'auto' ? '自动' : ds.mode === 'local' ? '本地' : '云端'));
+        break;
+      case 'set-route-mode':
+        state.routeMode = ds.value;
+        state.chatMode = 'auto';
+        renderSettings();
+        renderRoot();
+        if ($('#view-chat').classList.contains('is-active')) renderChat();
+        toast('路由模式：' + MODE_LABEL[ds.value]);
+        break;
+      case 'set-policy':
+        state.policy = ds.value;
+        renderSettings();
+        renderRoot();
+        if ($('#view-chat').classList.contains('is-active')) renderChat();
+        toast('隐私策略：' + POLICY_LABEL[ds.value]);
+        break;
+      case 'set-network':
+        state.network = ds.value;
+        renderSettings();
+        renderRoot();
+        if ($('#view-chat').classList.contains('is-active')) renderChat();
+        toast('演示网络：' + NETWORK_LABEL[ds.value]);
+        break;
+      case 'toggle-setting': {
+        const key = ds.key;
+        state[key] = !state[key];
+        renderRoot();
+        if ($('#view-settings').classList.contains('is-active')) renderSettings();
+        if ($('#view-chat').classList.contains('is-active')) renderChat();
+        break;
+      }
+      case 'select-model': selectModel(ds.id); break;
+      case 'download-model': downloadModel(ds.id); break;
+      case 'select-connection': selectConnection(ds.id); break;
+      case 'test-connection': testConnection(ds.id); break;
+      case 'set-appearance':
+        state.appearance = ds.value;
+        applyTheme();
+        renderRoot();
+        if (sheetOpen && $('#sheetBody').textContent.includes('外观')) showSheet(appearanceSheetHTML());
+        toast('外观：' + (ds.value === 'auto' ? '跟随系统' : ds.value === 'light' ? '浅色' : '深色'));
+        break;
+      case 'open-appearance': showSheet(appearanceSheetHTML()); break;
+      case 'open-identity': showSheet(identitySheetHTML()); break;
+      case 'open-settings': openSettingsScreen(); break;
+      case 'open-models': openModelsScreen(); break;
+      case 'set-model-section':
+        state.modelSection = ds.value;
+        renderModels(true);
+        break;
+      case 'set-download-source':
+        state.downloadSource = ds.value;
+        renderModels();
+        toast('下载源：' + ({'hf-mirror':'HF-Mirror 镜像','hf':'Hugging Face 官方','modelscope':'ModelScope 魔搭'}[ds.value] || ds.value));
+        break;
+      case 'go-tab': {
+        const tab = ds.tab;
+        if (tab === 'models') { openModelsScreen(); break; }
+        closeSheet();
+        closeAlert();
+        setTab(tab);
+        break;
+      }
+      case 'scenario': openScenarioSheet(ds.id); break;
+      case 'close-sheet': closeSheet(); break;
+      case 'close-alert': closeAlert(); break;
+      case 'approve-local': approveLocal(); break;
+      case 'approve-cloud': approveCloud(); break;
+      case 'approve-cancel': cancelApproval(); break;
+      case 'disable-load-guard':
+        closeAlert();
+        state.loadGuard = false;
+        renderRoot();
+        if ($('#view-settings').classList.contains('is-active')) renderSettings();
+        toast('已关闭加载前内存预检');
+        break;
+      case 'reset-demo':
+        showAlert({
+          icon:'refresh', iconClass:'red',
+          title:'重置演示数据？',
+          message:'会话、模型加载状态与路由设置都会恢复到初始值，仅影响当前页面。',
+          actions:[
+            { label:'重置', action:'reset-confirm', style:'danger' },
+            { label:'取消', action:'close-alert', style:'cancel' }
+          ]
+        });
+        break;
+      case 'reset-confirm': resetDemo(); break;
+      case 'about-prototype':
+        showAlert({
+          icon:'info', iconClass:'blue',
+          title:'关于这份原型',
+          message:'Genn AI 竞赛版（LumaLocal）iOS 界面交互原型。单文件、零外部依赖、不联网；模型回复、连接状态与延迟均为内置模拟，用于展示页面结构与核心操作流程。',
+          chips:['iOS 视觉','端云路由','隐私授权','本地模拟'],
+          actions:[{ label:'知道了', action:'close-alert' }]
+        });
+        break;
+      case 'phone-call': toast('语音通话不在本次 HTML 原型范围'); break;
+      case 'composer-plus': toast('附件入口保留；原型未接入相册与文件选择器'); break;
+      case 'import-model': toast('原型保留「导入模型」入口，不调用系统文件选择器'); break;
+      case 'add-persona': toast('原型只展示默认角色 Luma'); break;
+      case 'add-connection': toast('连接编辑不在本次原型范围'); break;
+      case 'open-model-settings': toast('模型参数页不在本次原型范围'); break;
+      case 'voice-models': toast('语音模型页不在本次原型范围'); break;
+      case 'token-stats': toast('Token 统计为内置示例数据'); break;
+      default: break;
+    }
+    return;
+  }
+  const tabEl = e.target.closest('[data-tab]');
+  if (tabEl) { setTab(tabEl.dataset.tab); }
+});
+
+$('#sheetBackdrop').addEventListener('click', closeSheet);
+$('#alertBackdrop').addEventListener('click', () => {
+  if (alertOpen && alertDismissible) closeAlert();
+});
+
+$('#draft').addEventListener('input', (e) => {
+  const chat = currentChat();
+  if (chat) state.drafts[chat.id] = e.target.value;
+  autoGrow(e.target);
+  updateRoutePreview();
+});
+$('#draft').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    if (state.generating) return;
+    sendMessage();
+  }
+});
+$('#chatSearch').addEventListener('input', renderChatList);
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (state.appearance === 'auto') applyTheme();
+});
+
+/* ================= 尺寸自适应 ================= */
+function fitPhone() {
+  const narrow = window.innerWidth < 720;
+  const availW = window.innerWidth - (narrow ? 10 : 80);
+  const availH = window.innerHeight - (narrow ? 10 : 164);
+  const scale = Math.min(1, availW / OUTER_W, availH / OUTER_H);
+  const shell = $('#phoneShell');
+  shell.style.width = (OUTER_W * scale) + 'px';
+  shell.style.height = (OUTER_H * scale) + 'px';
+  $('#phone').style.setProperty('--phone-scale', scale.toFixed(4));
+}
+window.addEventListener('resize', fitPhone);
+
+/* ================= 启动 ================= */
+fitPhone();
+applyTheme();
+setTab('chats');
+renderRoot();
+</script>
+</body>
+</html>

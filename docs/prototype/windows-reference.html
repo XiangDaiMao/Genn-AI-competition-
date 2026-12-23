@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genn AI 竞赛版 · 交互原型</title>
+<style>
+/* ============ 设计令牌（取自 LumaLight / LumaDark） ============ */
+:root{
+  --accent:#0070E8;
+  --accent-soft:rgba(0,112,232,.13);
+  --accent-line:rgba(0,112,232,.34);
+  --bg-top:#F7F8FC;
+  --bg-bottom:#EAEDF6;
+  --text:#14161C;
+  --text2:#5A5F6B;
+  --text3:#8A8F9C;
+  --card:rgba(255,255,255,.72);
+  --card-strong:rgba(255,255,255,.95);
+  --chrome:rgba(255,255,255,.76);
+  --sheet:rgba(248,249,253,.98);
+  --stroke:rgba(11,18,32,.07);
+  --divider:rgba(11,18,32,.08);
+  --row:rgba(11,18,32,.045);
+  --track:rgba(11,18,32,.06);
+  --user:#95EC69;
+  --user-text:#111111;
+  --asst:rgba(255,255,255,.95);
+  --asst-text:#191919;
+  --success:#0E9E70;
+  --warning:#B07A14;
+  --danger:#D33A52;
+  --scrim:rgba(11,18,32,.28);
+  --glow1:rgba(91,140,255,.38);
+  --glow2:rgba(111,213,242,.30);
+  --glow3:rgba(169,160,255,.26);
+  --shadow:0 8px 26px rgba(11,18,32,.10);
+}
+html[data-theme="dark"]{
+  --accent:#0A84FF;
+  --accent-soft:rgba(10,132,255,.18);
+  --accent-line:rgba(10,132,255,.42);
+  --bg-top:#05060A;
+  --bg-bottom:#0B0D13;
+  --text:#F5F6F8;
+  --text2:#A9AEB8;
+  --text3:#71767F;
+  --card:rgba(30,32,38,.88);
+  --card-strong:rgba(34,36,43,.98);
+  --chrome:rgba(36,38,44,.86);
+  --sheet:rgba(26,28,34,.98);
+  --stroke:rgba(255,255,255,.09);
+  --divider:rgba(255,255,255,.07);
+  --row:rgba(255,255,255,.06);
+  --track:rgba(255,255,255,.08);
+  --user:#2B9E4B;
+  --user-text:#FFFFFF;
+  --asst:#2C2C2E;
+  --asst-text:#F2F2F7;
+  --success:#5AD9A8;
+  --warning:#F4C46A;
+  --danger:#FF7385;
+  --scrim:rgba(0,0,0,.55);
+  --glow1:rgba(44,99,255,.36);
+  --glow2:rgba(18,160,200,.28);
+  --glow3:rgba(106,71,255,.24);
+  --shadow:0 8px 26px rgba(0,0,0,.35);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:#0a0d13;
+  background-image:
+    radial-gradient(60% 50% at 20% 0%, rgba(35,70,140,.35), transparent 70%),
+    radial-gradient(50% 40% at 90% 20%, rgba(20,90,110,.22), transparent 70%),
+    radial-gradient(60% 60% at 50% 110%, rgba(60,40,130,.20), transparent 70%);
+  color:#e9edf5;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:26px 18px 22px;gap:16px;overflow-x:hidden;
+}
+button{font-family:inherit;background:none;border:0;padding:0;cursor:pointer;color:inherit}
+input,textarea{font-family:inherit}
+svg.ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.ico.sm{width:16px;height:16px}
+
+/* ============ 桌面展示区 ============ */
+.stage-head{text-align:center;max-width:640px}
+.stage-head .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;letter-spacing:.4px;color:#9aa4ba;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);padding:5px 11px;border-radius:50px;margin-bottom:12px}
+.stage-head .eyebrow i{width:6px;height:6px;border-radius:50%;background:#5AD9A8;display:block}
+.stage-head h1{margin:0;font-size:23px;letter-spacing:-.3px;font-weight:650;color:#f2f5fb}
+.stage-head p{margin:7px 0 0;font-size:12.5px;line-height:19px;color:#8b94a8}
+.device-holder{width:calc(390px * var(--s,1));height:calc(856px * var(--s,1));flex:none}
+.device{
+  width:390px;height:856px;position:relative;border-radius:54px;
+  transform:scale(var(--s,1));transform-origin:top left;
+  background:#0b0c10;
+  box-shadow:0 0 0 10px #14161c,0 0 0 11px #2b2f3a,0 34px 70px rgba(0,0,0,.6);
+}
+.screen-root{position:absolute;inset:0;border-radius:46px;overflow:hidden;background:var(--bg-top);isolation:isolate}
+.app-bg{position:absolute;inset:0;background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-bottom) 100%);z-index:0}
+.app-bg::before{content:"";position:absolute;inset:-15%;background:
+  radial-gradient(42% 32% at 12% 8%,var(--glow1),transparent 72%),
+  radial-gradient(38% 30% at 92% 22%,var(--glow2),transparent 72%),
+  radial-gradient(50% 42% at 58% 96%,var(--glow3),transparent 72%);
+}
+.app-bg::after{content:"";position:absolute;inset:0;opacity:.045;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:overlay}
+
+.status-bar{position:absolute;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 32px;z-index:60;pointer-events:none;color:var(--text);font-size:12.5px;font-weight:650;letter-spacing:.2px}
+.status-icons{display:flex;align-items:center;gap:5px;opacity:.92}
+.status-icons svg{height:12px;display:block;fill:currentColor;stroke:none}
+.punch{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:10px;height:10px;border-radius:50%;background:#000;box-shadow:0 0 0 1.5px rgba(255,255,255,.08);z-index:62}
+.home-bar{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:128px;height:5px;border-radius:3px;background:var(--text);opacity:.22;z-index:65;pointer-events:none}
+
+/* ============ 页面容器与转场 ============ */
+.scr{position:absolute;inset:0;padding-top:44px;display:none;flex-direction:column;min-height:0;z-index:10}
+.scr.active{display:flex;animation:scrIn .26s cubic-bezier(.2,0,0,1)}
+.scr.active.back{animation:scrBack .26s cubic-bezier(.2,0,0,1)}
+@keyframes scrIn{from{opacity:.35;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes scrBack{from{opacity:.4;transform:translateX(-18px)}to{opacity:1;transform:none}}
+
+/* ============ 通用控件 ============ */
+.glass-btn{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--text);background:var(--chrome);border:1px solid var(--stroke);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:0 2px 10px rgba(11,18,32,.06)}
+.glass-btn:active{transform:scale(.94)}
+.card{background:var(--card);border:1px solid var(--stroke);border-radius:20px;padding:16px;backdrop-filter:blur(16px) saturate(130%);-webkit-backdrop-filter:blur(16px) saturate(130%);box-shadow:0 6px 20px rgba(11,18,32,.05)}
+html[data-theme="dark"] .card{box-shadow:none}
+.divider{height:1px;background:var(--divider);margin:12px 0}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.row-main{flex:1;min-width:0}
+.row-title{font-size:15px;line-height:21px;color:var(--text);font-weight:450}
+.row-sub{font-size:12.5px;line-height:18px;color:var(--text2);margin-top:2px}
+.sw{width:48px;height:28px;border-radius:14px;background:var(--track);position:relative;flex:none;transition:background .18s}
+.sw i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .18s}
+.sw.on{background:var(--accent)}
+.sw.on i{transform:translateX(20px)}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chipbtn{font-size:13px;line-height:17px;padding:7px 13px;border-radius:50px;background:var(--row);border:1px solid transparent;color:var(--text2);transition:background .15s,color .15s,border-color .15s}
+.chipbtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:500}
+.hint{font-size:12px;line-height:18px;color:var(--text2);margin-top:10px}
+.sec-title{font-size:13px;font-weight:600;letter-spacing:.2px;color:var(--text2);margin:22px 4px 8px}
+.sec-title:first-child{margin-top:4px}
+.btn{height:38px;border-radius:12px;background:var(--row);border:1px solid var(--stroke);color:var(--text);font-size:13.5px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.42}
+.btn-row{display:flex;gap:10px;margin-top:14px}
+.btn-row .btn{flex:1}
+.demo-tag{font-size:10px;font-weight:600;letter-spacing:.3px;color:var(--warning);background:rgba(176,122,20,.12);border:1px solid rgba(176,122,20,.18);border-radius:50px;padding:2px 6px;margin-left:6px;vertical-align:1px}
+
+/* ============ 首页 ============ */
+.home-head{flex:none;padding:4px 20px 0}
+.home-title-row{display:flex;align-items:center;justify-content:space-between;min-height:52px;gap:12px}
+.home-title-row h2{margin:0;font-size:26px;line-height:31px;font-weight:700;letter-spacing:-.4px;color:var(--text)}
+.search-pill{height:44px;border-radius:50px;background:var(--chrome);border:1px solid var(--stroke);display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;margin-top:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.search-pill .ico{color:var(--text2);width:18px;height:18px}
+.search-pill input{flex:1;min-width:0;border:0;background:transparent;font-size:15px;color:var(--text);outline:none;padding:0}
+.search-pill input::placeholder{color:var(--text3)}
+.search-clear{width:30px;height:30px;display:none;place-items:center;color:var(--text2);border-radius:50%}
+.search-clear.show{display:grid}
+.status-row{width:100%;display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;border-radius:14px;background:var(--card);border:1px solid var(--stroke);font-size:12px;line-height:17px;color:var(--text2);text-align:left;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.status-row .spark{width:15px;height:15px;color:var(--text3)}
+.status-row.local .spark{color:var(--success)}
+.status-row.cloud .spark{color:var(--accent)}
+.status-row > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status-row .chev{width:12px;height:12px;color:var(--text2)}
+.demo-banner{margin-top:8px;font-size:10.5px;line-height:15px;color:var(--text2);background:rgba(176,122,20,.10);border:1px solid rgba(176,122,20,.16);border-radius:10px;padding:5px 9px;display:flex;gap:5px;align-items:center}
+.demo-banner b{color:var(--warning);font-weight:650;flex:none}
+.home-list{flex:1;min-height:0;overflow-y:auto;padding:10px 0 100px;scrollbar-width:none}
+.home-list::-webkit-scrollbar{display:none}
+.list-label{font-size:12px;color:var(--text2);padding:6px 24px}
+.conv-group{margin:0 20px;background:var(--card);border:1px solid var(--stroke);border-radius:20px;overflow:hidden;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.conv-row{display:flex;gap:12px;align-items:center;width:100%;padding:10px 14px;min-height:68px;text-align:left}
+.conv-row + .conv-row{box-shadow:inset 0 1px 0 var(--divider)}
+.avatar{border-radius:12px;display:grid;place-items:center;font-weight:700;flex:none;color:var(--accent);background:linear-gradient(150deg,rgba(0,112,232,.20),rgba(0,112,232,.05));border:1px solid rgba(0,112,232,.12)}
+html[data-theme="dark"] .avatar{background:linear-gradient(150deg,rgba(10,132,255,.28),rgba(10,132,255,.08));border-color:rgba(10,132,255,.22)}
+.avatar.c46{width:46px;height:46px;font-size:18px}
+.avatar.c44{width:44px;height:44px;font-size:17px;border-radius:7px}
+.avatar.me{color:var(--text2);background:var(--row);border-color:var(--stroke);font-size:14px}
+.conv-main{flex:1;min-width:0}
+.conv-top{display:flex;align-items:center;gap:6px}
+.conv-title{flex:1;min-width:0;font-size:17px;line-height:23px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-time{font-size:12px;color:var(--text3);flex:none}
+.conv-preview{margin-top:4px;font-size:13px;line-height:19px;color:var(--text2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pin-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+
+/* ============ Dock ============ */
+.dock{position:absolute;left:20px;right:20px;bottom:18px;height:62px;border-radius:38px;background:var(--chrome);border:1px solid var(--stroke);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);display:flex;align-items:center;padding:0 6px;box-shadow:var(--shadow);z-index:30}
+.dock-item{flex:1;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text);font-size:10.5px;line-height:13px;border-radius:26px;transition:background .16s,color .16s}
+.dock-item .ico{width:22px;height:22px}
+.dock-item.active{color:var(--accent);background:var(--accent-soft)}
+.dock-item:active{transform:scale(.96)}
+
+/* ============ 聊天页 ============ */
+.chat-head{flex:none;display:flex;align-items:center;gap:8px;padding:4px 12px 6px}
+.name-pill{flex:1;min-width:0;height:44px;border-radius:50px;background:var(--chrome);border:1px solid var(--stroke);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:center;gap:3px;font-size:17px;font-weight:600;color:var(--text);padding:0 10px}
+.name-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name-pill .chev{width:13px;height:13px;color:var(--text2)}
+.route-bar{flex:none;margin:0 16px 4px;min-height:32px;border-radius:11px;background:var(--card);border:1px solid var(--stroke);display:flex;align-items:center;gap:6px;padding:6px 9px;font-size:11px;line-height:15px;color:var(--text2);text-align:left;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.route-bar .rdot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex:none}
+.route-bar .rdot.local{background:var(--success)}
+.route-bar .rdot.cloud{background:var(--accent)}
+.route-bar .rdot.blocked{background:var(--danger)}
+.route-label{color:var(--text3);flex:none}
+.route-chip{flex:none;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:50px;border:1px solid transparent}
+.route-chip.local{color:var(--success);background:rgba(14,158,112,.12);border-color:rgba(14,158,112,.18)}
+.route-chip.cloud{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+.route-chip.blocked{color:var(--danger);background:rgba(211,58,82,.12);border-color:rgba(211,58,82,.20)}
+.route-reason{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-scan{flex:none;color:var(--warning);font-size:10.5px}
+.route-bar .chev{width:11px;height:11px;color:var(--text3);flex:none}
+.chat-scroll{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 4px;scrollbar-width:none}
+.chat-scroll::-webkit-scrollbar{display:none}
+.msg{display:flex;gap:6px;align-items:flex-start;margin-bottom:14px;animation:msgIn .18s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(4px)}}
+.msg.user{flex-direction:row-reverse}
+.mcol{max-width:276px;min-width:0;display:flex;flex-direction:column}
+.msg.user .mcol{align-items:flex-end}
+.bubble{position:relative;padding:10px 13px;border-radius:8px;font-size:15px;line-height:22px;word-break:break-word;white-space:normal}
+.bubble.u{background:var(--user);color:var(--user-text)}
+.bubble.u::after{content:"";position:absolute;right:-3px;top:12px;width:8px;height:8px;background:var(--user);border-radius:1.5px;transform:rotate(45deg)}
+.bubble.a{background:var(--asst);color:var(--asst-text);border:.5px solid rgba(11,18,32,.10);box-shadow:0 1px 2px rgba(11,18,32,.045)}
+html[data-theme="dark"] .bubble.a{border-color:var(--stroke);box-shadow:none}
+.bubble.a::after{content:"";position:absolute;left:-3px;top:12px;width:8px;height:8px;background:var(--asst);border-left:.5px solid var(--stroke);border-bottom:.5px solid var(--stroke);border-radius:1.5px;transform:rotate(45deg)}
+.bubble p{margin:0 0 8px}
+.bubble p:last-child{margin-bottom:0}
+.bubble ul{margin:2px 0 8px;padding-left:18px}
+.bubble li{margin:2px 0}
+.bubble strong{font-weight:650}
+.bubble code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;background:var(--row);padding:1px 4px;border-radius:5px}
+.mtime{font-size:10.5px;line-height:14px;color:var(--text3);margin-top:4px;padding:0 4px}
+.meta{display:flex;flex-direction:column;gap:2px;align-items:flex-start;margin-top:6px;font-size:10.5px;line-height:14px;color:var(--accent);padding:0 2px}
+.meta-line{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.meta-line.sub{color:var(--text3)}
+.meta .dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+.meta .sep{opacity:.45;margin:0 1px}
+.meta .sim{color:var(--text3)}
+.meta-note{margin-top:4px;font-size:10.5px;line-height:15px;color:var(--warning);padding:0 2px}
+.sys-note{align-self:center;margin:2px 16px 16px;padding:8px 12px;border-radius:12px;background:var(--row);color:var(--text2);font-size:12px;line-height:18px;text-align:center}
+.typing{display:inline-flex;gap:4px;align-items:center;height:22px}
+.typing i{width:5px;height:5px;border-radius:50%;background:var(--text3);animation:blink 1.1s infinite}
+.typing i:nth-child(2){animation-delay:.18s}
+.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+
+.welcome{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 30px 40px}
+.welcome .wicon{color:var(--accent);opacity:.62;margin-bottom:18px}
+.welcome .wicon svg{width:54px;height:54px;stroke-width:1.4}
+.welcome h3{margin:0;font-size:26px;line-height:32px;font-weight:650;letter-spacing:-.3px;color:var(--text)}
+.welcome p.wsub{margin:8px 0 0;font-size:15px;line-height:22px;color:var(--text2)}
+.suggests{display:flex;flex-direction:column;gap:9px;margin-top:24px;width:100%;align-items:center}
+.suggests button{font-size:14px;line-height:20px;color:var(--accent);background:var(--card-strong);border:1px solid var(--stroke);border-radius:20px;padding:11px 18px;max-width:280px}
+.welcome .wnote{margin-top:22px;font-size:11.5px;line-height:18px;color:var(--text3);max-width:280px;white-space:pre-line}
+.welcome .wadd{margin-top:14px;font-size:13px;color:var(--accent);padding:8px}
+
+.composer{flex:none;padding:2px 12px 8px}
+.composer-hint{font-size:11px;line-height:16px;color:var(--accent);padding:0 0 5px 54px;display:none}
+.composer-hint.show{display:block}
+.composer-row{display:flex;align-items:flex-end;gap:8px}
+.glass-btn.plus{width:44px;height:44px;border-radius:50%}
+.input-pill{flex:1;min-width:0;display:flex;align-items:flex-end;gap:2px;background:var(--chrome);border:1px solid var(--stroke);border-radius:24px;padding:2px 5px 2px 14px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);min-height:48px}
+.input-pill textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;outline:none;font-size:15px;line-height:21px;color:var(--text);padding:9px 0;min-height:38px;max-height:120px;scrollbar-width:none}
+.input-pill textarea::-webkit-scrollbar{display:none}
+.input-pill textarea::placeholder{color:var(--text3)}
+.send-btn{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;margin:1px;opacity:0;transform:scale(.75);pointer-events:none;transition:opacity .16s,transform .16s}
+.send-btn.show{opacity:1;transform:none;pointer-events:auto}
+.send-btn.stop{background:var(--text);color:var(--bg-top)}
+.chat-footer{font-size:10.5px;line-height:15px;text-align:center;color:var(--text3);padding-top:5px;min-height:15px}
+</style>
+</head>
+<body>
+<style>
+/* ============ 局部页面样式（续） ============ */
+.page-head{flex:none;display:flex;align-items:center;gap:12px;padding:6px 20px 8px}
+.page-head-main{flex:1;min-width:0}
+.page-head-main h2{margin:0;font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.4px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-head-main p{margin:1px 0 0;font-size:12px;line-height:16px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 20px 34px;scrollbar-width:none}
+.page-scroll::-webkit-scrollbar{display:none}
+.seg{display:flex;gap:4px;background:var(--track);border-radius:14px;padding:4px;margin:2px 0 14px}
+.seg button{flex:1;height:34px;border-radius:10px;font-size:13px;color:var(--text2);transition:background .15s,color .15s}
+.seg button.on{background:var(--card-strong);color:var(--text);font-weight:600;box-shadow:0 2px 8px rgba(11,18,32,.08)}
+#models-body,#settings-body{display:flex;flex-direction:column;gap:12px}
+.rt-head{display:flex;align-items:center;gap:13px}
+.rt-icon{width:44px;height:44px;border-radius:14px;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none}
+.rt-main{flex:1;min-width:0}
+.rt-name{font-size:17px;line-height:23px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-status{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;line-height:17px;color:var(--text2)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex:none}
+.dot.ok{background:var(--success)}
+.dot.warn{background:var(--warning)}
+.dot.bad{background:var(--danger)}
+.pills{display:flex;gap:8px;margin-top:14px}
+.pill{flex:1;background:var(--row);border-radius:12px;padding:8px 10px;font-size:11px;line-height:15px;color:var(--text2)}
+.pill b{display:block;font-size:13px;line-height:18px;color:var(--text);margin-top:2px;font-weight:600}
+.progress{height:3px;border-radius:2px;background:var(--track);overflow:hidden;margin-top:12px}
+.progress i{display:block;height:100%;width:40%;background:var(--accent);border-radius:2px;animation:indet 1.2s infinite ease-in-out}
+@keyframes indet{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+.mem-row{display:flex;justify-content:space-between;font-size:12px;line-height:17px;color:var(--text2);margin-top:10px}
+.mem-row b{color:var(--text);font-weight:550}
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.cap-note{margin-top:10px;font-size:11px;line-height:16px;color:var(--text3)}
+.section-label{font-size:12px;line-height:16px;color:var(--text2);padding:8px 4px 0}
+.model-card{display:flex;gap:6px;align-items:flex-start;padding:12px 8px 12px 14px;transition:border-color .15s,background .15s}
+.model-card.selected{border-color:var(--accent-line);background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft)),var(--card)}
+.mc-main{flex:1;min-width:0}
+.mc-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;line-height:21px;color:var(--text);font-weight:550}
+.badge{font-size:10.5px;line-height:14px;font-weight:600;padding:2px 7px;border-radius:50px;color:var(--accent);background:var(--accent-soft)}
+.mc-sub{font-size:11.5px;line-height:16px;color:var(--text2);margin-top:4px}
+.mc-sub.dim{color:var(--text3);margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.cap{font-size:10.5px;line-height:14px;color:var(--text2);background:var(--card-strong);border:1px solid var(--stroke);border-radius:50px;padding:2.5px 7px}
+.mc-actions{display:flex;align-items:center;gap:2px;flex:none}
+.mini-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--text3)}
+.mini-btn:active{background:var(--row)}
+.check-ico{color:var(--accent);width:16px;height:16px;margin-right:2px}
+.cloud-card .row-title{display:flex;align-items:center;gap:6px}
+.cloud-card.off .cloud-detail{opacity:.5}
+.cloud-detail{font-size:11.5px;line-height:17px;color:var(--text2);margin-top:10px}
+.privacy-note{display:flex;gap:8px;padding:10px 12px;border-radius:14px;background:var(--row);font-size:11.5px;line-height:17px;color:var(--text2)}
+.privacy-note .ico{width:15px;height:15px;color:var(--text3);margin-top:1px}
+.src-row{display:flex;gap:8px;align-items:flex-start;padding:10px 0}
+.src-row + .src-row{border-top:1px solid var(--divider)}
+.src-main{flex:1;min-width:0}
+.src-title{font-size:13.5px;color:var(--text)}
+.src-sub{font-size:11.5px;line-height:16px;color:var(--text2);margin-top:2px}
+.src-check{color:var(--accent);width:16px;height:16px;margin-top:3px;opacity:0}
+.src-check.on{opacity:1}
+.dl-row{display:flex;align-items:center;gap:10px;padding:11px 0}
+.dl-row + .dl-row{border-top:1px solid var(--divider)}
+.dl-main{flex:1;min-width:0}
+.dl-title{font-size:13.5px;line-height:19px;color:var(--text)}
+.dl-sub{font-size:11.5px;line-height:16px;color:var(--text2);margin-top:2px}
+.btn.small{height:30px;padding:0 11px;flex:none;font-size:12px;border-radius:9px}
+.tok-title{display:flex;align-items:center;gap:8px;font-size:13px;line-height:18px;font-weight:600;color:var(--text)}
+.tok-title button{margin-left:auto;color:var(--accent);font-size:12px;font-weight:500}
+.tok-text{font-size:11.5px;line-height:17px;color:var(--text2);margin-top:6px}
+.tok-sub{font-size:11px;line-height:15px;color:var(--text3);margin-top:3px}
+.import-card{display:flex;flex-direction:column;gap:6px}
+.import-head{display:flex;align-items:center;gap:10px}
+.import-head .ico{color:var(--accent);width:20px;height:20px}
+.arm{font-size:12px;line-height:18px;color:var(--text2);margin-top:3px}
+.stat-row{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;line-height:17px;color:var(--text2);padding:3px 0}
+.stat-row span:last-child{color:var(--text);text-align:right}
+.proto{border-style:dashed;background:rgba(176,122,20,.055)}
+.proto-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--warning)}
+.proto .row{padding:10px 0}
+.proto .row + .row{border-top:1px solid var(--divider)}
+.proto .row:first-of-type{margin-top:6px}
+.agent-hero{display:flex;gap:13px;align-items:flex-start}
+.agent-avatar{width:52px;height:52px;border-radius:14px;background:linear-gradient(150deg,var(--accent),rgba(0,112,232,.62));color:#fff;display:grid;place-items:center;font-size:21px;font-weight:700;flex:none}
+.agent-name{font-size:17px;line-height:23px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px}
+.agent-sub{font-size:12.5px;line-height:18px;color:var(--text2);margin-top:3px}
+.agent-desc{font-size:12.5px;line-height:19px;color:var(--text2);margin-top:12px}
+.empty-card{text-align:center;padding:26px 20px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty-card .ico{width:26px;height:26px;color:var(--text3)}
+.empty-card b{font-size:14px;font-weight:600;color:var(--text)}
+.empty-card p{margin:0 0 4px;font-size:12px;line-height:18px;color:var(--text2)}
+.profile{display:flex;gap:14px;align-items:center}
+.profile-avatar{width:58px;height:58px;border-radius:18px;background:linear-gradient(150deg,var(--accent),rgba(0,112,232,.55));color:#fff;display:grid;place-items:center;font-size:24px;font-weight:700;flex:none}
+.profile-name{font-size:18px;line-height:24px;font-weight:650;color:var(--text)}
+.profile-sub{font-size:11.5px;line-height:16px;color:var(--text2);margin-top:3px}
+.profile-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.profile-chips span{font-size:10.5px;line-height:14px;color:var(--text2);background:var(--card-strong);border:1px solid var(--stroke);border-radius:50px;padding:2.5px 7px}
+.me-row{display:flex;align-items:center;gap:12px;padding:13px 0;width:100%;text-align:left}
+.me-row + .me-row{border-top:1px solid var(--divider)}
+.me-ico{width:34px;height:34px;border-radius:11px;background:var(--row);display:grid;place-items:center;color:var(--text2);flex:none}
+.me-ico .ico{width:18px;height:18px}
+.me-title{font-size:14.5px;line-height:20px;color:var(--text)}
+.me-sub{font-size:11.5px;line-height:16px;color:var(--text2);margin-top:2px}
+.me-value{font-size:12px;color:var(--text3);flex:none;max-width:130px;text-align:right}
+.theme-seg{display:flex;gap:6px}
+.theme-seg button{font-size:12px;padding:6px 12px;border-radius:50px;background:var(--row);color:var(--text2)}
+.theme-seg button.on{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line)}
+.about-card{font-size:11.5px;line-height:18px;color:var(--text2)}
+
+/* ============ 浮层 ============ */
+.sheet-layer{position:absolute;inset:0;z-index:80;display:none}
+.sheet-layer.open{display:block}
+.sheet-scrim{position:absolute;inset:0;background:var(--scrim);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);opacity:0;transition:opacity .2s}
+.sheet-layer.open .sheet-scrim{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-radius:26px 26px 0 0;border-top:1px solid var(--stroke);padding:8px 20px 26px;transform:translateY(102%);transition:transform .26s cubic-bezier(.2,0,0,1);max-height:80%;overflow-y:auto;scrollbar-width:none;box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+.sheet::-webkit-scrollbar{display:none}
+.sheet-layer.open .sheet{transform:none}
+.sheet-handle{width:38px;height:4px;border-radius:2px;background:var(--divider);margin:2px auto 12px}
+.sheet h3{margin:0 0 3px;font-size:17px;line-height:23px;font-weight:600;color:var(--text)}
+.sheet .sheet-sub{margin:0 0 10px;font-size:12px;line-height:17px;color:var(--text2)}
+.sheet-group{font-size:11px;line-height:15px;color:var(--text3);margin:14px 0 2px;display:flex;align-items:center;gap:6px}
+.sheet-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 2px;border-top:1px solid var(--divider);font-size:14.5px;line-height:20px;color:var(--text)}
+.sheet-item .ico{width:19px;height:19px;color:var(--text2)}
+.sheet-item .chev{margin-left:auto;width:13px;height:13px;color:var(--text3)}
+.sheet-item.disabled{opacity:.42}
+.sheet-note{font-size:11.5px;line-height:17px;color:var(--text2);margin-top:12px}
+.sheet-action{height:44px;border-radius:14px;background:var(--accent);color:#fff;font-size:15px;font-weight:550;display:flex;align-items:center;justify-content:center;width:100%;margin-top:16px}
+.sheet-action.ghost{background:var(--row);color:var(--text);border:1px solid var(--stroke);margin-top:8px}
+
+.dialog-layer{position:absolute;inset:0;z-index:85;display:none;align-items:center;justify-content:center;padding:24px}
+.dialog-layer.open{display:flex}
+.dlg-scrim{position:absolute;inset:0;background:var(--scrim);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dialog{position:relative;width:100%;background:var(--card-strong);border:1px solid var(--stroke);border-radius:22px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.28);animation:pop .2s ease}
+@keyframes pop{from{transform:scale(.93);opacity:0}to{transform:none;opacity:1}}
+.dialog h3{margin:0 0 8px;font-size:16px;line-height:22px;font-weight:600;color:var(--text)}
+.dialog p{margin:0;font-size:13px;line-height:20px;color:var(--text2)}
+.dlg-label{font-size:11px;line-height:15px;color:var(--text3);margin-top:12px}
+.dlg-preview{margin-top:5px;background:var(--row);border-radius:12px;padding:10px;font-size:12px;line-height:18px;color:var(--text2);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all}
+.dlg-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:18px}
+.dlg-btn{font-size:14.5px;line-height:20px;padding:8px 12px;border-radius:12px;color:var(--text2)}
+.dlg-btn.primary{color:var(--accent);font-weight:600}
+.dlg-btn.warn{color:var(--danger);font-weight:600}
+.toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,10px);max-width:82%;background:rgba(22,24,30,.94);color:#fff;font-size:12px;line-height:17px;padding:9px 13px;border-radius:12px;z-index:90;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+html[data-theme="dark"] .toast{background:rgba(245,246,248,.96);color:#14161C}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-height:820px){
+  .stage-head .eyebrow{display:none}
+  .stage-head p{display:none}
+  .stage-head h1{font-size:19px}
+  body{padding:14px 18px 12px;gap:10px}
+  .stage-foot{display:none}
+}
+@media (max-height:640px){
+  .stage-head{display:none}
+}
+</style>
+<div class="stage-head">
+  <div class="eyebrow"><i></i> TRAE 大学生创造力大赛 · 作品体验原型</div>
+  <h1>Genn AI 竞赛版</h1>
+  <p>LumaLocal · 端侧隐私优先的端云协同 AI 助手 · 单文件 HTML 交互原型</p>
+</div>
+<div class="device-holder" id="device-holder">
+  <div class="device" id="device">
+    <div class="screen-root">
+      <div class="app-bg"></div>
+
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/></symbol>
+        <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+        <symbol id="i-person-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M5.8 18.6a7 7 0 0 1 12.4 0"/></symbol>
+        <symbol id="i-compose" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.4-3.4"/></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.5-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+        <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+        <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+        <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></symbol>
+        <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></symbol>
+        <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+        <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.4"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+      </svg>
+
+      <div class="status-bar">
+        <span id="clock">19:45</span>
+        <div class="status-icons">
+          <svg viewBox="0 0 18 12" width="17"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0.5" width="3" height="11.5" rx="1" opacity=".35"/></svg>
+          <svg viewBox="0 0 16 12" width="15"><path d="M8 10.6l2.1-2.4a3.4 3.4 0 0 0-4.2 0z"/><path d="M8 2.2c2.3 0 4.4.9 6 2.4l-1.5 1.6A6.7 6.7 0 0 0 8 4.5a6.7 6.7 0 0 0-4.5 1.7L2 4.6a9 9 0 0 1 6-2.4z"/></svg>
+          <svg viewBox="0 0 26 12" width="25"><rect x="0.5" y="1" width="22" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="2.2" y="2.7" width="16" height="6.6" rx="1.8"/><path d="M24 4.2v3.6a2 2 0 0 0 0-3.6z"/></svg>
+        </div>
+      </div>
+      <div class="punch"></div>
+
+      <!-- 首页 -->
+      <section class="scr active" id="scr-home">
+        <header class="home-head">
+          <div class="home-title-row">
+            <h2>信息</h2>
+            <button class="glass-btn" data-action="compose" aria-label="新建对话"><svg class="ico"><use href="#i-compose"/></svg></button>
+          </div>
+          <div class="search-pill">
+            <svg class="ico"><use href="#i-search"/></svg>
+            <input id="home-search" placeholder="搜索" autocomplete="off" aria-label="搜索会话">
+            <button class="search-clear" id="search-clear" data-action="clear-search" aria-label="清除搜索"><svg class="ico sm"><use href="#i-x"/></svg></button>
+          </div>
+          <button class="status-row local" id="home-status" data-action="open-models">
+            <svg class="ico spark"><use href="#i-sparkle"/></svg>
+            <span id="home-status-text">本地 · Qwen3.5-0.8B</span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="demo-banner"><b>原型演示</b><span>回复、指标与加载耗时为内置模拟，不调用任何模型</span></div>
+        </header>
+        <div class="home-list" id="home-list"></div>
+        <nav class="dock">
+          <button class="dock-item active" data-action="tab" data-value="home"><svg class="ico"><use href="#i-chat"/></svg><span>信息</span></button>
+          <button class="dock-item" data-action="tab" data-value="agents"><svg class="ico"><use href="#i-person"/></svg><span>智能体</span></button>
+          <button class="dock-item" data-action="tab" data-value="me"><svg class="ico"><use href="#i-person-circle"/></svg><span>我的</span></button>
+        </nav>
+      </section>
+
+      <!-- 聊天 -->
+      <section class="scr" id="scr-chat">
+        <header class="chat-head">
+          <button class="glass-btn" data-action="back" aria-label="返回"><svg class="ico"><use href="#i-back"/></svg></button>
+          <button class="name-pill" data-action="chat-title"><span>Genn AI</span><svg class="ico chev"><use href="#i-chevron"/></svg></button>
+          <button class="glass-btn" data-action="call" aria-label="语音通话"><svg class="ico"><use href="#i-phone"/></svg></button>
+          <button class="glass-btn" data-action="chat-more" aria-label="更多"><svg class="ico"><use href="#i-more"/></svg></button>
+        </header>
+        <button class="route-bar" id="route-bar" data-action="open-settings" aria-label="查看路由设置"></button>
+        <div class="chat-scroll" id="chat-scroll"></div>
+        <div class="composer">
+          <div class="composer-hint" id="composer-hint" data-action="open-models"></div>
+          <div class="composer-row">
+            <button class="glass-btn plus" data-action="plus" aria-label="工具与演示场景"><svg class="ico"><use href="#i-plus"/></svg></button>
+            <div class="input-pill">
+              <textarea id="chat-input" rows="1" placeholder="信息" autocomplete="off" aria-label="输入消息"></textarea>
+              <button class="send-btn" id="send-btn" data-action="send" aria-label="发送"><svg class="ico"><use href="#i-arrow-up"/></svg></button>
+            </div>
+          </div>
+          <div class="chat-footer" id="chat-footer"></div>
+        </div>
+      </section>
+      <!-- 模型管理 -->
+      <section class="scr" id="scr-models">
+        <header class="page-head">
+          <button class="glass-btn" data-action="back" aria-label="返回"><svg class="ico"><use href="#i-back"/></svg></button>
+          <div class="page-head-main">
+            <h2 id="models-title">本地模型</h2>
+            <p>本地运行 · 完全离线</p>
+          </div>
+          <button class="glass-btn" data-action="refresh-memory" aria-label="刷新内存信息"><svg class="ico"><use href="#i-refresh"/></svg></button>
+        </header>
+        <div class="page-scroll" id="models-scroll">
+          <div class="seg" id="model-seg">
+            <button class="on" data-action="model-section" data-value="local">本地模型</button>
+            <button data-action="model-section" data-value="downloads">在线下载</button>
+          </div>
+          <div id="models-body"></div>
+        </div>
+      </section>
+
+      <!-- 竞赛功能设置 -->
+      <section class="scr" id="scr-settings">
+        <header class="page-head">
+          <button class="glass-btn" data-action="back" aria-label="返回"><svg class="ico"><use href="#i-back"/></svg></button>
+          <div class="page-head-main">
+            <h2>竞赛功能</h2>
+            <p>端云协同路由 · 隐私保护 · 智能体 · 实验</p>
+          </div>
+        </header>
+        <div class="page-scroll" id="settings-body"></div>
+      </section>
+
+      <!-- 智能体 -->
+      <section class="scr" id="scr-agents">
+        <header class="home-head">
+          <div class="home-title-row">
+            <h2>智能体</h2>
+            <button class="glass-btn" data-action="agent-new" aria-label="新建智能体"><svg class="ico"><use href="#i-plus"/></svg></button>
+          </div>
+        </header>
+        <div class="home-list" id="agents-list"></div>
+        <nav class="dock">
+          <button class="dock-item" data-action="tab" data-value="home"><svg class="ico"><use href="#i-chat"/></svg><span>信息</span></button>
+          <button class="dock-item active" data-action="tab" data-value="agents"><svg class="ico"><use href="#i-person"/></svg><span>智能体</span></button>
+          <button class="dock-item" data-action="tab" data-value="me"><svg class="ico"><use href="#i-person-circle"/></svg><span>我的</span></button>
+        </nav>
+      </section>
+
+      <!-- 我的 -->
+      <section class="scr" id="scr-me">
+        <header class="home-head">
+          <div class="home-title-row">
+            <h2>我的</h2>
+            <button class="glass-btn" data-action="open-settings" aria-label="设置"><svg class="ico"><use href="#i-sliders"/></svg></button>
+          </div>
+        </header>
+        <div class="home-list" id="me-list"></div>
+        <nav class="dock">
+          <button class="dock-item" data-action="tab" data-value="home"><svg class="ico"><use href="#i-chat"/></svg><span>信息</span></button>
+          <button class="dock-item" data-action="tab" data-value="agents"><svg class="ico"><use href="#i-person"/></svg><span>智能体</span></button>
+          <button class="dock-item active" data-action="tab" data-value="me"><svg class="ico"><use href="#i-person-circle"/></svg><span>我的</span></button>
+        </nav>
+      </section>
+
+      <div class="sheet-layer" id="sheet-layer">
+        <div class="sheet-scrim" data-action="close-sheet"></div>
+        <div class="sheet" id="sheet"></div>
+      </div>
+      <div class="dialog-layer" id="dialog-layer"></div>
+      <div class="toast" id="toast"></div>
+      <div class="home-bar"></div>
+    </div>
+  </div>
+</div>
+<footer class="stage-foot" style="text-align:center;font-size:11.5px;line-height:18px;color:#7c8598;max-width:520px">
+  单文件 · 零依赖 · 离线可用。点击底部 Dock 切换页面；在聊天里点「＋」可一键载入隐私授权、云端路由与断网本地三种演示场景。
+</footer>
+<script>
+"use strict";
+/* ============================================================
+   Genn AI 竞赛版 · 交互原型
+   所有回复、指标、加载耗时均为内置模拟数据；不联网、不调用模型。
+   ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- 内置模拟数据 ---------- */
+const MODELS = {
+  qwen: {
+    id: "qwen", name: "Qwen3.5-0.8B", quant: "Q4_K_M", size: "508 MiB", mb: 508,
+    engine: "llama.cpp", backend: "CPU 推理", arch: "qwen35", imported: "2026-11-28",
+    caps: ["CPU", "GGUF", "llama.cpp"], loadMs: 1400
+  },
+  minicpm: {
+    id: "minicpm", name: "MiniCPM5-1B", quant: "Q4_K_M", size: "656 MiB", mb: 656,
+    engine: "llama.cpp", backend: "CPU 推理", arch: "llama", imported: "2026-11-28",
+    caps: ["CPU", "GGUF", "llama.cpp"], loadMs: 1650
+  },
+  gemma: {
+    id: "gemma", name: "Gemma 4 E2B", quant: "litertlm", size: "2.4 GiB", mb: 2468,
+    engine: "LiteRT-LM", backend: "GPU 加速", arch: "litertlm", imported: "2026-11-27",
+    caps: ["GPU 可选", "LiteRT-LM"], loadMs: 2380
+  }
+};
+
+const ROUTE_REASON = {
+  BOTH_UNAVAILABLE: "本地与云端均不可用",
+  LOCAL_NOT_READY: "本地模型未就绪",
+  LOW_MEMORY: "可用内存不足以加载本地模型",
+  CLOUD_NOT_CONFIGURED: "未配置云端模型",
+  MODE_LOCAL_ONLY: "用户选择仅本地",
+  MODE_CLOUD_ONLY: "用户选择仅云端",
+  MODE_UNAVAILABLE: "用户选择的一端不可用",
+  PRIVACY_FORBIDS_CLOUD: "含敏感信息且策略为禁止外传",
+  PRIVACY_LOCAL_FIRST: "含敏感信息，本地优先",
+  PRIVACY_NEEDS_APPROVAL: "含敏感信息，需用户授权后才能上云",
+  NETWORK_OFFLINE: "网络不可用",
+  NETWORK_POOR: "网络较差",
+  TASK_SIMPLE: "任务简单，本地即可完成",
+  TASK_COMPLEX: "任务复杂度高，交给云端",
+  COST_SENSITIVE: "用户关注调用成本，优先本地",
+  MODE_PREFERENCE: "按手动偏好选择",
+  DEFAULT_CLOUD: "两端均可用，默认云端以保证质量",
+  CLOUD_TIMEOUT_FALLBACK: "云端请求超时，已回退本地"
+};
+
+const MODE_LABEL = { AUTO: "自动", LOCAL_PREFERRED: "优先本地", CLOUD_PREFERRED: "优先云端", LOCAL_ONLY: "仅本地", CLOUD_ONLY: "仅云端" };
+const MODE_HINT = {
+  AUTO: "自动：先检查可用性、隐私与网络，再按任务复杂度和成本选路。",
+  LOCAL_PREFERRED: "本地优先：中等复杂度任务优先本地",
+  CLOUD_PREFERRED: "云端优先：中等复杂度任务优先云端",
+  LOCAL_ONLY: "仅本地：绝不联网，本地模型未就绪时停止生成",
+  CLOUD_ONLY: "仅云端：不使用本地模型；隐私策略为「仅本地」且含敏感信息时停止生成"
+};
+const POLICY_LABEL = { LOCAL_FIRST: "本地优先", REDACT: "上传前脱敏", ASK: "每次询问", LOCAL_ONLY: "禁止外传" };
+const POLICY_HINT = {
+  LOCAL_FIRST: "本地优先：含敏感信息时优先在本机处理。本地不可用且允许使用云端时，先脱敏再发送。",
+  REDACT: "脱敏后上云：敏感片段替换为「[手机号1]」这类占位符，原文不出本机，回复展示前还原",
+  ASK: "每次询问：含敏感信息时暂停生成，弹窗确认后本次按脱敏策略上传",
+  LOCAL_ONLY: "禁止外传：检出敏感信息时禁止使用云端，本地不可用则停止生成。"
+};
+
+const TEXT = {
+  recursive: "递归就是函数在自己的定义里调用自己：先写清楚 **基线条件**，再让每一步都把问题变小。\n\n- 例：阶乘 f(n) = n × f(n-1)，基线 f(1) = 1\n- 调用 f(3) → 3 × f(2) → 3 × 2 × f(1) → 6\n\n如果缺少基线条件，调用会一直继续，最终栈溢出。",
+  summary: "把文档压成三点，可以按「结论 → 依据 → 下一步」来读：\n\n- **结论**：先找摘要与首段，写出作者最想让你记住的一句话。\n- **依据**：挑 2–3 个支撑结论的数据或事实，保留量级与来源。\n- **下一步**：标出待确认的问题和负责人，避免总结变成复述。\n\n把原文贴上来，我可以按这个结构直接写一版。",
+  debug: "先确认三件事，通常就能定位大部分函数问题：\n\n- **输入**：边界值（空数组、0、负数）是否覆盖。\n- **状态**：循环变量与累加器是否在正确的作用域里更新。\n- **输出**：返回值类型是否和调用方预期一致。\n\n把函数和一段最小复现输入贴上来，我按这个顺序逐行排查。",
+  local: "收到。为了给你可用的答案，我先确认一下目标：你要的是**结论**、**步骤**，还是可以直接使用的文本？\n\n如果按通用思路，可以先：\n- 明确要达到的结果\n- 列出已知条件与限制\n- 选一个最小的下一步\n\n补充一点背景，我再细化。",
+  cloud: "这个问题涉及多个步骤，我按「目标 → 约束 → 方案 → 验证」拆一下：\n\n- **目标**：先写清最终交付物是什么，避免中途换目标。\n- **约束**：时间、数据、算力与隐私边界各是什么。\n- **方案**：给出两条可选路径，并标出取舍。\n- **验证**：用一个小样本先跑通，再扩大范围。\n\n如果你把具体场景补充给我，我可以把方案写成可执行的清单。"
+};
+
+/* 敏感信息规则（移植自 PrivacyGuard，简化为原型所需） */
+const RULES = [
+  { kind: "身份证号", severity: 3, re: /(?<![0-9A-Za-z])[1-9]\d{5}(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![0-9A-Za-z])/ },
+  { kind: "银行卡号", severity: 3, re: /(?<!\d)62\d{14,17}(?!\d)/ },
+  { kind: "API 密钥", severity: 3, re: /\bsk-[A-Za-z0-9_-]{16,}\b|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{20,}\b|\bxai-[A-Za-z0-9]{20,}\b/ },
+  { kind: "密码", severity: 3, group: 1, re: /(?:密码|口令|password|passwd|pwd)\s*[:：=是为]\s*(\[[^\]]+\]|[^\s，,。；;、]{4,})/i },
+  { kind: "住址", severity: 2, re: /(?:[\u4e00-\u9fa5]{2,8}(?:省|自治区))?[\u4e00-\u9fa5]{1,8}市[\u4e00-\u9fa5]{1,8}(?:区|县|旗)[\u4e00-\u9fa5]{1,12}(?:路|街|大道|巷|胡同)[\u4e00-\u9fa5A-Za-z0-9 ]{1,15}号(?:[\u4e00-\u9fa5A-Za-z0-9 ]{0,10}(?:小区|花园|公寓|栋|幢|单元|室|楼))?/ },
+  { kind: "手机号", severity: 1, re: /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/ },
+  { kind: "邮箱", severity: 1, re: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z])/ }
+];
+
+const COMPLEX_MARKERS = ["代码", "函数", "算法", "报错", "调试", "证明", "推导", "对比", "分析", "综述", "论文", "统计", "优化", "实现", "review", "debug"];
+const DEPTH_MARKERS = ["仔细", "深入", "详细", "一步步", "逐", "step by step", "thorough"];
+const TOOL_MARKERS = ["计算", "算一下", "算一算", "换算", "汇率", "现在几点", "几点了", "今天几号", "今天日期", "搜索", "查找", "查询", "最新", "天气", "calculator", "search", "lookup", "weather"];
+
+let seq = 100;
+const nextId = () => "m" + (++seq);
+const nowTime = () => {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+};
+
+const S = {
+  theme: "light",
+  screen: "home",
+  stack: ["home"],
+  tab: "home",
+  routeMode: "AUTO",
+  policy: "LOCAL_FIRST",
+  edge: true,
+  fallback: true,
+  agent: false,
+  crew: false,
+  metrics: true,
+  idleUnload: true,
+  loadGuard: true,
+  network: "GOOD",
+  cloudEnabled: true,
+  cloudProvider: "DeepSeek",
+  cloudModel: "deepseek-flash",
+  selectedModel: "qwen",
+  runtime: { status: "ready", modelId: "qwen", loadMs: 1400 },
+  modelSection: "local",
+  downloadSource: "hf-mirror",
+  exp: { records: 96, auto: [24, 30], cloudOnly: [24, 30], localOnly: [22, 30] },
+  tokens: { total: 12480, input: 9860, output: 2620, turns: 18 },
+  isGenerating: false,
+  streamTimer: null,
+  pendingSend: null,
+  simulateCloudFail: false,
+  activeConvo: null,
+  convos: [
+    {
+      id: "c1", title: "递归与函数排查", time: "19:32",
+      messages: [
+        { id: "s1", role: "user", text: "举个例子解释递归", time: "19:30" },
+        { id: "s2", role: "assistant", text: TEXT.recursive, time: "19:30", meta: { target: "LOCAL", model: "Qwen3.5-0.8B", reason: "任务简单，本地即可完成", latency: "1.4 s" } }
+      ]
+    },
+    {
+      id: "c2", title: "周报三点总结", time: "昨天",
+      messages: [
+        { id: "s3", role: "user", text: "把一份文档总结成三点", time: "昨天" },
+        { id: "s4", role: "assistant", text: TEXT.summary, time: "昨天", meta: { target: "CLOUD", model: "DeepSeek · deepseek-flash", reason: "任务复杂度高，交给云端", latency: "0.8 s" } }
+      ]
+    },
+    {
+      id: "c3", title: "本地模型内存预检", time: "周一",
+      messages: [
+        { id: "s5", role: "user", text: "本地模型加载失败怎么办？", time: "周一" },
+        { id: "s6", role: "assistant", text: "先看可用内存：加载前会按「模型 1.25 倍 + 512MB」做预检。\n\n- 2.4 GiB 的 Gemma 4 E2B 大约需要 3.6 GB 可用内存\n- 不够时先关闭后台应用，或换更小的 Qwen3.5-0.8B\n- 加载被系统中断时，下次启动会提示并恢复为可加载状态", time: "周一", meta: { target: "LOCAL", model: "Qwen3.5-0.8B", reason: "任务简单，本地即可完成", latency: "1.6 s" } }
+      ]
+    }
+  ],
+  draft: ""
+};
+
+/* ---------- 文本与隐私工具 ---------- */
+function md(text) {
+  let t = esc(text);
+  t = t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  const blocks = t.split(/\n{2,}/);
+  return blocks.map((block) => {
+    const lines = block.split("\n");
+    if (lines.every((l) => l.trim().startsWith("- "))) {
+      return "<ul>" + lines.map((l) => "<li>" + l.trim().slice(2) + "</li>").join("") + "</ul>";
+    }
+    return "<p>" + lines.join("<br>") + "</p>";
+  }).join("");
+}
+
+function scanText(text) {
+  const found = [];
+  if (!text) return { matches: [], hasSensitive: false };
+  RULES.forEach((rule) => {
+    const re = new RegExp(rule.re.source, rule.re.flags + "g");
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const value = rule.group ? m[rule.group] : m[0];
+      if (value) {
+        const offset = rule.group ? m[0].indexOf(value) : 0;
+        found.push({ kind: rule.kind, severity: rule.severity, value, start: m.index + offset });
+      }
+      if (m.index === re.lastIndex) re.lastIndex++;
+    }
+  });
+  found.sort((a, b) => b.severity - a.severity || a.start - b.start);
+  const kept = [];
+  found.forEach((c) => {
+    if (!kept.some((k) => c.start < k.start + k.value.length && k.start < c.start + c.value.length)) kept.push(c);
+  });
+  kept.sort((a, b) => a.start - b.start);
+  return { matches: kept, hasSensitive: kept.length > 0 };
+}
+
+function redactText(text, scan) {
+  const counters = {};
+  const placeholders = new Map();
+  let out = "";
+  let cursor = 0;
+  scan.matches.forEach((m) => {
+    counters[m.kind] = (counters[m.kind] || 0) + 1;
+    const key = "[" + m.kind + counters[m.kind] + "]";
+    placeholders.set(key, m.value);
+    out += text.slice(cursor, m.start) + key;
+    cursor = m.start + m.value.length;
+  });
+  out += text.slice(cursor);
+  return { text: out, placeholders };
+}
+
+function restoreText(text, placeholders) {
+  let out = text;
+  Array.from(placeholders.keys()).sort((a, b) => b.length - a.length).forEach((k) => {
+    out = out.split(k).join(placeholders.get(k));
+  });
+  return out;
+}
+
+function complexityOf(text) {
+  const lower = (text || "").toLowerCase();
+  let score = Math.min(40, Math.floor((text || "").length / 50));
+  if ((text || "").length >= 6000) score += 15;
+  if (TOOL_MARKERS.some((k) => lower.includes(k))) score += 25;
+  score += Math.min(5, COMPLEX_MARKERS.filter((k) => lower.includes(k)).length) * 3;
+  if (DEPTH_MARKERS.some((k) => lower.includes(k))) score += 5;
+  return Math.max(0, Math.min(100, score));
+}
+
+/* ---------- 路由（移植自 EdgeCloudRouter） ---------- */
+function localReady() {
+  return S.runtime.status === "ready" && S.runtime.modelId === S.selectedModel;
+}
+function cloudReady() {
+  return S.cloudEnabled && S.network !== "OFFLINE";
+}
+function currentMode() {
+  return S.edge ? S.routeMode : (S.cloudEnabled ? "CLOUD_ONLY" : "LOCAL_ONLY");
+}
+
+function decide(text) {
+  const scan = scanText(text);
+  const modelMb = MODELS[S.selectedModel].mb;
+  const hasMemory = 6400 >= modelMb + modelMb / 4 + 512;
+  const localOk = localReady() && hasMemory;
+  const cloudOk = cloudReady();
+  const sensitive = scan.hasSensitive;
+  const forbidden = sensitive && S.policy === "LOCAL_ONLY";
+  const mode = currentMode();
+  const env = { network: S.network };
+  const reasons = [];
+  const localReason = () => {
+    if (modelMb > 0 && S.runtime.status === "ready" && !hasMemory) return "LOW_MEMORY";
+    return "LOCAL_NOT_READY";
+  };
+  const cloudDecision = (rs, fallback) => ({
+    target: "CLOUD", reasons: rs,
+    redactBeforeUpload: sensitive,
+    needsUserApproval: sensitive && S.policy === "ASK",
+    allowFallback: fallback && S.policy !== "ASK"
+  });
+
+  if (!localOk && !cloudOk) {
+    return { target: "BLOCKED", reasons: [localReason(), "CLOUD_NOT_CONFIGURED", "BOTH_UNAVAILABLE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+  }
+  if (mode === "LOCAL_ONLY") {
+    if (!localOk) return { target: "BLOCKED", reasons: ["MODE_LOCAL_ONLY", localReason(), "MODE_UNAVAILABLE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+    return { target: "LOCAL", reasons: ["MODE_LOCAL_ONLY"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+  }
+  if (mode === "CLOUD_ONLY") {
+    if (forbidden) return { target: "BLOCKED", reasons: ["MODE_CLOUD_ONLY", "PRIVACY_FORBIDS_CLOUD"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+    if (!cloudOk) return { target: "BLOCKED", reasons: ["MODE_CLOUD_ONLY", "CLOUD_NOT_CONFIGURED", "MODE_UNAVAILABLE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+    if (env.network === "OFFLINE") return { target: "BLOCKED", reasons: ["MODE_CLOUD_ONLY", "NETWORK_OFFLINE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+    return Object.assign(cloudDecision(["MODE_CLOUD_ONLY"], false), { scan });
+  }
+  if (!localOk) {
+    if (forbidden) return { target: "BLOCKED", reasons: [localReason(), "PRIVACY_FORBIDS_CLOUD"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+    if (env.network === "OFFLINE") return { target: "BLOCKED", reasons: [localReason(), "NETWORK_OFFLINE", "BOTH_UNAVAILABLE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+    const rs = [localReason()];
+    if (env.network === "POOR") rs.push("NETWORK_POOR");
+    return Object.assign(cloudDecision(rs, S.fallback), { scan });
+  }
+  if (!cloudOk) return { target: "LOCAL", reasons: ["CLOUD_NOT_CONFIGURED"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+  if (forbidden) return { target: "LOCAL", reasons: ["PRIVACY_FORBIDS_CLOUD"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+  if (sensitive && S.policy === "LOCAL_FIRST") return { target: "LOCAL", reasons: ["PRIVACY_LOCAL_FIRST"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+  if (env.network === "OFFLINE") return { target: "LOCAL", reasons: ["NETWORK_OFFLINE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: false, scan };
+  if (env.network === "POOR") return { target: "LOCAL", reasons: ["NETWORK_POOR"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: S.fallback, scan };
+  const complexity = complexityOf(text);
+  if (complexity >= 60) return Object.assign(cloudDecision(["TASK_COMPLEX"], S.fallback), { scan });
+  if (complexity < 25) return { target: "LOCAL", reasons: ["TASK_SIMPLE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: S.fallback, scan };
+  if (mode === "LOCAL_PREFERRED") return { target: "LOCAL", reasons: ["MODE_PREFERENCE"], redactBeforeUpload: false, needsUserApproval: false, allowFallback: S.fallback, scan };
+  if (mode === "CLOUD_PREFERRED") return Object.assign(cloudDecision(["MODE_PREFERENCE"], S.fallback), { scan });
+  return Object.assign(cloudDecision(["DEFAULT_CLOUD"], S.fallback), { scan });
+}
+/* ---------- 通用渲染 ---------- */
+function applyTheme() {
+  document.documentElement.dataset.theme = S.theme;
+}
+
+function currentConvo() {
+  return S.convos.find((c) => c.id === S.activeConvo) || null;
+}
+
+function previewOf(convo) {
+  const last = convo.messages[convo.messages.length - 1];
+  if (!last) return "还没有消息";
+  const raw = last.role === "system" ? last.text : last.text;
+  return raw.replace(/\*\*/g, "").replace(/`/g, "").replace(/\n+/g, " ").slice(0, 44);
+}
+
+function renderHome() {
+  const query = ($("home-search").value || "").trim().toLowerCase();
+  const convos = S.convos.filter((c) => {
+    if (!query) return true;
+    return (c.title + " " + previewOf(c)).toLowerCase().includes(query);
+  });
+  $("search-clear").classList.toggle("show", !!query);
+  if (!convos.length) {
+    $("home-list").innerHTML = '<div class="empty-card" style="margin:22px"><svg class="ico"><use href="#i-chat"/></svg><b>' +
+      (query ? "没有匹配的对话" : "每段对话，都从这里开始") + '</b><p>' +
+      (query ? "换个关键词试试" : "轻点右上角，和你的 AI 助手聊一聊。") + "</p></div>";
+    return;
+  }
+  const rows = convos.map((c) => {
+    const first = c.messages.find((m) => m.role === "user");
+    const letter = (c.title || "新").trim().slice(0, 1);
+    return '<button class="conv-row" data-action="open-convo" data-value="' + c.id + '">' +
+      '<div class="avatar c46">' + esc(letter) + "</div>" +
+      '<div class="conv-main"><div class="conv-top">' +
+      (c.id === S.convos[0].id ? '<span class="pin-dot" title="置顶"></span>' : "") +
+      '<span class="conv-title">' + esc(c.title) + '</span><span class="conv-time">' + esc(c.time) + "</span></div>" +
+      '<div class="conv-preview">' + esc(previewOf(c) || (first ? first.text : "还没有消息")) + "</div></div></button>";
+  }).join("");
+  $("home-list").innerHTML = '<div class="list-label">全部对话</div><div class="conv-group">' + rows + "</div>" +
+    '<div class="list-label" style="margin-top:8px">原型演示 · 对话为内置示例</div>';
+}
+
+function renderChat() {
+  const convo = currentConvo();
+  const messages = convo ? convo.messages : [];
+  const scroll = $("chat-scroll");
+  if (!messages.length) {
+    const localNote = S.cloudEnabled
+      ? "您正在使用 API 方式接入大模型\n本应用不收集任何数据，但您的数据可能会被模型提供商使用，请注意"
+      : "本地模式 · 对话只保存在你的设备上\n也可在设置中接入自己的云端 API。";
+    const addModel = (!S.cloudEnabled && S.runtime.status !== "ready")
+      ? '<button class="wadd" data-action="open-models">' + (S.runtime.status === "loading" ? "本地模型正在加载…" : "添加模型，开始本地对话") + "</button>"
+      : "";
+    scroll.innerHTML = '<div class="welcome"><div class="wicon"><svg><use href="#i-chat"/></svg></div>' +
+      "<h3>今天想解决什么问题？</h3><p class=\"wsub\">可以提问、分析资料，或一起推敲一个方案。</p>" +
+      '<div class="suggests">' +
+      '<button data-action="suggest" data-value="举个例子解释递归">举个例子解释递归</button>' +
+      '<button data-action="suggest" data-value="帮我排查一段函数">帮我排查一段函数</button>' +
+      '<button data-action="suggest" data-value="把一份文档总结成三点">把一份文档总结成三点</button>' +
+      "</div>" + addModel + '<div class="wnote">' + esc(localNote) + "</div></div>";
+  } else {
+    scroll.innerHTML = messages.map(messageHTML).join("");
+  }
+  updateRouteBar();
+  updateComposer();
+  scroll.style.scrollBehavior = "auto";
+  scroll.scrollTop = scroll.scrollHeight;
+}
+
+function messageHTML(m) {
+  if (m.role === "system") return '<div class="sys-note">' + esc(m.text) + "</div>";
+  const isUser = m.role === "user";
+  const bubble = m.streaming && !m.text
+    ? '<span class="typing"><i></i><i></i><i></i></span>'
+    : md(m.text);
+  let metaHTML = "";
+  if (!isUser && m.meta) {
+    metaHTML = '<div class="meta">' +
+      '<span class="meta-line"><span class="dot"></span>' + (m.meta.target === "CLOUD" ? "云端" : "本机") + " · " + esc(m.meta.model) +
+      '<span class="sep">·</span><span class="sim">模拟</span></span>' +
+      '<span class="meta-line sub">' + esc(m.meta.reason) +
+      '<span class="sep">·</span>首 Token ' + esc(m.meta.latency) + "</span></div>";
+    if (m.meta.redacted) {
+      metaHTML += '<div class="meta-note">已脱敏 ' + m.meta.redacted + " 处 · " + esc(m.meta.placeholders.join(" ")) + " · 原文未出本机，展示前已在本地还原</div>";
+    }
+    if (m.meta.crew) metaHTML += '<div class="meta-note" style="color:var(--accent)">多智能体：起草 → 审核 → 修订（模拟）</div>';
+  }
+  return '<div class="msg ' + (isUser ? "user" : "assistant") + '" data-mid="' + m.id + '">' +
+    '<div class="avatar c44 ' + (isUser ? "me" : "") + '">' + (isUser ? "我" : "G") + "</div>" +
+    '<div class="mcol"><div class="bubble ' + (isUser ? "u" : "a") + '">' + bubble + "</div>" +
+    metaHTML + '<div class="mtime">' + esc(m.time) + "</div></div></div>";
+}
+
+function updateRouteBar() {
+  const bar = $("route-bar");
+  if (!bar) return;
+  const text = S.draft.trim();
+  let dot = "", chip = "", reason = "", scan = "";
+  if (!text) {
+    chip = MODE_LABEL[currentMode()];
+    reason = "输入后按隐私 / 网络 / 任务复杂度选路";
+  } else {
+    const d = decide(text);
+    if (d.target === "BLOCKED") {
+      dot = "blocked"; chip = "已阻止"; reason = ROUTE_REASON[d.reasons[0]] || "无法选路";
+    } else if (d.target === "LOCAL") {
+      dot = "local"; chip = "本机"; reason = ROUTE_REASON[d.reasons[0]] || "本地";
+    } else {
+      dot = "cloud"; chip = "云端"; reason = ROUTE_REASON[d.reasons[0]] || "云端";
+      if (d.redactBeforeUpload) reason += " · 脱敏后上传";
+    }
+    if (d.scan && d.scan.hasSensitive) scan = "检出 " + d.scan.matches.length + " 处敏感";
+  }
+  const chipClass = dot ? dot : "";
+  bar.innerHTML = '<span class="rdot ' + dot + '"></span><span class="route-label">路由</span>' +
+    '<span class="route-chip ' + chipClass + '">' + esc(chip) + "</span>" +
+    '<span class="route-reason">' + esc(reason) + "</span>" +
+    (scan ? '<span class="route-scan">' + esc(scan) + "</span>" : "") +
+    '<svg class="ico chev"><use href="#i-chevron"/></svg>';
+}
+
+function updateComposer() {
+  const hint = $("composer-hint");
+  const ready = S.cloudEnabled || localReady();
+  if (!ready) {
+    let msg = "模型未就绪 · 轻点选择模型";
+    if (S.runtime.status === "loading") msg = "本地模型加载中 · " + MODELS[S.selectedModel].name;
+    hint.textContent = msg;
+    hint.classList.add("show");
+    $("chat-input").placeholder = msg;
+  } else {
+    hint.classList.remove("show");
+    $("chat-input").placeholder = "信息";
+  }
+  $("chat-footer").textContent = S.cloudEnabled ? "云端 API · 本应用不收集数据，内容由模型服务商处理" : "";
+  const btn = $("send-btn");
+  const has = S.draft.trim().length > 0 || S.isGenerating;
+  btn.classList.toggle("show", has);
+  btn.classList.toggle("stop", S.isGenerating);
+  btn.innerHTML = '<svg class="ico"><use href="#' + (S.isGenerating ? "i-stop" : "i-arrow-up") + '"/></svg>';
+  btn.setAttribute("aria-label", S.isGenerating ? "停止" : "发送");
+}
+
+function updateStatus() {
+  const row = $("home-status");
+  const text = $("home-status-text");
+  let label = "";
+  let cls = "off";
+  if (S.cloudEnabled) {
+    label = "云端 · " + S.cloudModel;
+    cls = "cloud";
+  } else if (localReady()) {
+    label = "本地 · " + MODELS[S.selectedModel].name;
+    cls = "local";
+  } else if (S.runtime.status === "loading") {
+    label = "正在加载 · " + MODELS[S.selectedModel].name;
+    cls = "cloud";
+  } else {
+    label = "本地模型未加载 · 轻点选择";
+    cls = "off";
+  }
+  row.className = "status-row " + cls;
+  text.textContent = label;
+}
+/* ---------- 模型管理 ---------- */
+function runtimeCard() {
+  const m = MODELS[S.selectedModel];
+  const rt = S.runtime;
+  let statusHTML = "";
+  let extra = "";
+  if (rt.status === "ready") {
+    statusHTML = '<span class="dot ok"></span>运行中 · ' + esc(m.engine) + " · " + esc(m.backend);
+    extra = '<div class="pills">' +
+      '<div class="pill">上下文<b>由模型决定</b></div>' +
+      '<div class="pill">加载耗时<b>' + (rt.loadMs / 1000).toFixed(1) + ' s</b></div></div>' +
+      '<div class="btn-row"><button class="btn" data-action="unload">卸载模型</button><button class="btn" data-action="reload">重新加载</button></div>';
+  } else if (rt.status === "loading") {
+    statusHTML = '<span class="dot warn"></span>正在加载模型…';
+    extra = '<div class="progress"><i></i></div>';
+  } else {
+    statusHTML = '<span class="dot"></span>未加载，选择模型后将自动加载';
+    extra = '<div class="btn-row"><button class="btn primary" data-action="load-model"><svg class="ico sm"><use href="#i-play"/></svg>加载此模型</button></div>';
+  }
+  return '<div class="card"><div class="rt-head"><div class="rt-icon"><svg class="ico"><use href="#i-cpu"/></svg></div>' +
+    '<div class="rt-main"><div class="rt-name">' + esc(rt.status === "noModel" ? "未选择模型" : m.name) + "</div>" +
+    '<div class="rt-status">' + statusHTML + "</div></div></div>" + extra + "</div>";
+}
+
+function memoryCard() {
+  const appGb = S.runtime.status === "ready" ? (MODELS[S.selectedModel].mb / 1024 + 0.9) : 0.8;
+  return '<div class="card"><div class="row"><div class="row-main"><div class="row-title" style="font-weight:600">内存使用 <span class="demo-tag">模拟</span></div></div>' +
+    '<button class="btn small" data-action="refresh-memory" style="height:26px">刷新</button></div>' +
+    '<div class="mem-row"><span>系统内存</span><b>12.0 GB · 可用 6.4 GB</b></div>' +
+    '<div class="bar"><i style="width:47%"></i></div>' +
+    '<div class="mem-row"><span>应用内存</span><b>' + appGb.toFixed(1) + " GB</b></div>" +
+    '<div class="bar"><i style="width:' + Math.min(90, Math.round(appGb / 12 * 100)) + '%"></i></div>' +
+    '<div class="cap-note">加载大模型时，请确保系统剩余内存充足。加载前会按「模型 1.25 倍 + 512MB」预检。</div></div>';
+}
+
+function tokenCard() {
+  const t = S.tokens;
+  const reset = t.total > 0 ? '<button data-action="reset-tokens">清零</button>' : "";
+  return '<div class="card"><div class="tok-title">本地模型 Token 用量（估算）' + reset + "</div>" +
+    '<div class="tok-text">' + (t.total > 0
+      ? "累计 " + t.total.toLocaleString("zh-CN") + " tokens（输入 " + t.input.toLocaleString("zh-CN") + " · 输出 " + t.output.toLocaleString("zh-CN") + " · " + t.turns + " 轮）"
+      : "尚无本地推理记录（仅统计端上模型，不含云端 API）。") + "</div>" +
+    (t.total > 0 ? '<div class="tok-sub">最近一轮：输入 486 · 输出 212 tokens</div>' : "") + "</div>";
+}
+
+function modelCard(id) {
+  const m = MODELS[id];
+  const sel = id === S.selectedModel;
+  const loading = sel && S.runtime.status === "loading";
+  return '<div class="card model-card ' + (sel ? "selected" : "") + '" data-action="select-model" data-value="' + id + '">' +
+    '<div class="mc-main"><div class="mc-title">' + esc(m.name) +
+    (sel ? '<span class="badge">' + (loading ? "加载中" : "使用中") + "</span>" : "") + "</div>" +
+    '<div class="mc-sub">' + esc(m.size) + " · " + esc(m.quant === "litertlm" ? "litertlm" : m.quant + " GGUF") + "</div>" +
+    '<div class="mc-sub dim">由模型决定 · 导入于 ' + esc(m.imported) + " · 架构 " + esc(m.arch) + "</div>" +
+    '<div class="chips">' + m.caps.map((c) => '<span class="cap">' + esc(c) + "</span>").join("") + "</div></div>" +
+    '<div class="mc-actions"><button class="mini-btn" data-action="model-settings" data-value="' + id + '" aria-label="模型独立设置"><svg class="ico sm"><use href="#i-sliders"/></svg></button>' +
+    '<button class="mini-btn" data-action="model-delete" data-value="' + id + '" aria-label="删除模型"><svg class="ico sm"><use href="#i-trash"/></svg></button>' +
+    (sel ? '<svg class="ico check-ico"><use href="#i-check"/></svg>' : "") + "</div></div>";
+}
+
+function cloudCard() {
+  return '<div class="card cloud-card ' + (S.cloudEnabled ? "" : "off") + '">' +
+    '<div class="row" data-action="toggle" data-key="cloud"><div class="row-main">' +
+    '<div class="row-title"><svg class="ico sm" style="color:var(--accent)"><use href="#i-globe"/></svg>云端模型</div>' +
+    '<div class="row-sub">' + esc(S.cloudProvider) + " · " + esc(S.cloudModel) + " · OpenAI 兼容</div></div>" +
+    '<span class="sw ' + (S.cloudEnabled ? "on" : "") + '"><i></i></span></div>' +
+    '<div class="divider"></div><div class="cloud-detail">' +
+    (S.cloudEnabled
+      ? "已配置。仅在路由允许出网时调用；检出敏感信息时按「" + POLICY_LABEL[S.policy] + "」策略处理。"
+      : "云端未启用：所有请求只在本机处理。") + "</div></div>";
+}
+
+function renderModels() {
+  $("model-seg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.value === S.modelSection));
+  $("models-title").textContent = S.modelSection === "local" ? "本地模型" : "在线下载";
+  const body = $("models-body");
+  if (S.modelSection === "downloads") {
+    const sources = [
+      ["hf-mirror", "HF-Mirror 镜像", "国内推荐，文件与 Hugging Face 官方完全一致"],
+      ["hf", "Hugging Face 官方", "海外直连，中国大陆可能需要代理"],
+      ["modelscope", "ModelScope 魔搭", "国内直连，已验证 .litertlm 文件的 SHA-256 与官方一致"]
+    ];
+    body.innerHTML = '<div class="card"><div class="row-title" style="font-weight:600">下载源</div>' +
+      sources.map((s) => '<div class="src-row" data-action="set-source" data-value="' + s[0] + '">' +
+        '<div class="src-main"><div class="src-title">' + s[1] + '</div><div class="src-sub">' + s[2] + "</div></div>" +
+        '<svg class="ico src-check ' + (S.downloadSource === s[0] ? "on" : "") + '"><use href="#i-check"/></svg></div>').join("") +
+      "</div>" +
+      '<div class="card"><div class="row-title" style="font-weight:600;margin-bottom:2px">可下载模型</div>' +
+      '<div class="dl-row"><div class="dl-main"><div class="dl-title">Qwen3.5-0.8B · Qwen</div><div class="dl-sub">Q4_K_M GGUF · 508 MiB · Apache 2.0</div></div><button class="btn small" data-action="download" data-value="qwen">下载</button></div>' +
+      '<div class="dl-row"><div class="dl-main"><div class="dl-title">MiniCPM5-1B · 面壁</div><div class="dl-sub">Q4_K_M GGUF · 656 MiB · Apache 2.0</div></div><button class="btn small" data-action="download" data-value="minicpm">下载</button></div>' +
+      '<div class="dl-row"><div class="dl-main"><div class="dl-title">Gemma 4 E2B</div><div class="dl-sub">litertlm · 2.4 GiB · LiteRT-LM</div></div><button class="btn small" data-action="download" data-value="gemma">下载</button></div>' +
+      '<div class="cap-note">原型不执行下载；真机安装时会对文件做完整 SHA-256 校验。</div></div>' +
+      '<div class="privacy-note"><svg class="ico"><use href="#i-shield"/></svg><span>模型下载完成后完全离线运行，推理不产生任何网络请求。</span></div>';
+    return;
+  }
+  body.innerHTML = runtimeCard() +
+    '<div class="section-label">已导入模型</div>' +
+    Object.keys(MODELS).map(modelCard).join("") +
+    memoryCard() + tokenCard() +
+    '<div class="card import-card"><div class="import-head"><svg class="ico"><use href="#i-download"/></svg>' +
+    '<div class="row-main"><div class="row-title" style="font-weight:600">导入模型</div>' +
+    '<div class="row-sub">支持 .litertlm、.gguf；分片模型请把整套分片一起选中。</div></div></div>' +
+    '<button class="btn" data-action="import" style="margin-top:10px">选择模型文件</button></div>' +
+    cloudCard() +
+    '<div class="privacy-note"><svg class="ico"><use href="#i-lock"/></svg><span>' +
+    (S.cloudEnabled
+      ? "本机不收集遥测；开启云端后，聊天内容会发送给你配置的服务商。"
+      : "不收集、不上传任何数据；对话与模型都留在本机。") + "</span></div>";
+}
+
+/* ---------- 竞赛功能设置 ---------- */
+function switchRow(title, sub, key, on, extra) {
+  return '<div class="row" data-action="toggle" data-key="' + key + '"><div class="row-main">' +
+    '<div class="row-title">' + esc(title) + "</div>" +
+    (sub ? '<div class="row-sub">' + esc(sub) + "</div>" : "") + "</div>" +
+    (extra || "") + '<span class="sw ' + (on ? "on" : "") + '"><i></i></span></div>';
+}
+
+function renderSettings() {
+  const modeChips = Object.keys(MODE_LABEL).map((k) =>
+    '<button class="chipbtn ' + (S.routeMode === k ? "on" : "") + '" data-action="set-mode" data-value="' + k + '">' + MODE_LABEL[k] + "</button>").join("");
+  const policyChips = Object.keys(POLICY_LABEL).map((k) =>
+    '<button class="chipbtn ' + (S.policy === k ? "on" : "") + '" data-action="set-policy" data-value="' + k + '">' + POLICY_LABEL[k] + "</button>").join("");
+  const exp = S.exp;
+  const stats = exp.records > 0
+    ? '<div class="card"><div class="tok-title">累计 ' + exp.records + ' 次生成 <span class="demo-tag">演示数据</span></div>' +
+      '<div class="arm">分组 AUTO：通过 ' + exp.auto[0] + " / " + exp.auto[1] + "（" + Math.round(exp.auto[0] / exp.auto[1] * 100) + "%）</div>" +
+      '<div class="arm">分组 CLOUD_ONLY：通过 ' + exp.cloudOnly[0] + " / " + exp.cloudOnly[1] + "（" + Math.round(exp.cloudOnly[0] / exp.cloudOnly[1] * 100) + "%）</div>" +
+      '<div class="arm">分组 LOCAL_ONLY：通过 ' + exp.localOnly[0] + " / " + exp.localOnly[1] + "（" + Math.round(exp.localOnly[0] / exp.localOnly[1] * 100) + "%）</div>" +
+      '<div class="divider"></div>' +
+      '<div class="stat-row"><span>CLOUD</span><span>成功 35/35 · 首 Token 491 ms · 220.3 tok/s</span></div>' +
+      '<div class="stat-row"><span>LOCAL</span><span>成功 60/61 · 首 Token 1158 ms · 36.9 tok/s</span></div>' +
+      '<div class="btn-row"><button class="btn" data-action="export">导出 CSV</button><button class="btn danger" data-action="clear-exp">清空记录</button></div></div>'
+    : '<div class="card"><div class="tok-title">实验记录为空</div><div class="tok-text">运行对照实验后，这里会显示各分组的通过率与首 Token 延迟。</div>' +
+      '<div class="btn-row"><button class="btn" disabled>导出 CSV</button><button class="btn danger" disabled>清空记录</button></div></div>';
+
+  $("settings-body").innerHTML =
+    '<div class="sec-title">端云协同路由</div>' +
+    '<div class="card">' + switchRow("端云协同", "按隐私、网络、任务复杂度自动选路。关闭后使用角色绑定的线路，仍执行隐私检查。", "edge", S.edge) +
+    (S.edge
+      ? '<div class="divider"></div><div class="row-title">路由模式</div><div class="chiprow">' + modeChips + "</div>" +
+        '<div class="hint">' + MODE_HINT[S.routeMode] + "</div><div class=\"divider\"></div>" +
+        switchRow("失败自动回退", "云端请求失败且本地模型就绪时改用本地重新生成", "fallback", S.fallback)
+      : "") + "</div>" +
+    '<div class="sec-title">隐私保护</div>' +
+    '<div class="card"><div class="row-title">敏感信息处理策略</div>' +
+    '<div class="chiprow">' + policyChips + "</div>" +
+    '<div class="hint">' + POLICY_HINT[S.policy] + "</div></div>" +
+    '<div class="sec-title">智能体</div>' +
+    '<div class="card">' + switchRow("工具调用", "本地和兼容的云端模型可调用计算器、当前时间和会话检索", "agent", S.agent) +
+    '<div class="divider"></div>' + switchRow("多智能体协作", "云端智能体起草、审核，必要时再修订。每次至少两次云端调用。", "crew", S.crew) + "</div>" +
+    '<div class="sec-title">本地推理优化</div>' +
+    '<div class="card">' + switchRow("加载前内存预检", "可用内存低于「模型 1.25 倍 + 512MB」时拒绝加载并提示，避免闪退；加载被系统中断会在下次启动提示", "loadGuard", S.loadGuard) +
+    '<div class="divider"></div>' + switchRow("后台闲置卸载", "退到后台闲置 10 分钟后释放模型内存，回到前台自动重新加载", "idleUnload", S.idleUnload) + "</div>" +
+    '<div class="sec-title">实验系统</div>' +
+    '<div class="card">' + switchRow("记录生成指标", "记录路由目标、首 Token 延迟、生成速度、内存峰值与是否回退；不含任何对话原文", "metrics", S.metrics) +
+    '<div class="divider"></div><div class="row"><div class="row-main"><div class="row-title">运行对照实验</div>' +
+    '<div class="row-sub">在对话页「工具」菜单中运行：10 个任务 × 仅本地 / 仅云端 / 自动路由</div></div></div></div>' +
+    stats +
+    '<div class="sec-title">原型演示控制</div>' +
+    '<div class="card proto"><div class="proto-title"><svg class="ico sm"><use href="#i-play"/></svg>仅原型存在，用于演示选路与回退<span class="demo-tag">非 App 功能</span></div>' +
+    '<div class="row" data-action="toggle" data-key="offline"><div class="row-main"><div class="row-title">模拟断网</div>' +
+    '<div class="row-sub">网络不可用时，云端不可用，路由会落到本地或直接阻止</div></div>' +
+    '<span class="sw ' + (S.network === "OFFLINE" ? "on" : "") + '"><i></i></span></div>' +
+    '<div class="row" data-action="toggle" data-key="cloudFail"><div class="row-main"><div class="row-title">下一次云端请求模拟失败</div>' +
+    '<div class="row-sub">演示「失败自动回退」：云端超时后改用本地重新生成</div></div>' +
+    '<span class="sw ' + (S.simulateCloudFail ? "on" : "") + '"><i></i></span></div>' +
+    '<div class="cap-note">当前模型：' + esc(MODELS[S.selectedModel].name) + " · " + (localReady() ? "已就绪" : "未就绪") +
+    " · 云端：" + (S.cloudEnabled ? S.cloudModel : "未启用") + " · 网络：" + (S.network === "OFFLINE" ? "断开" : "良好") + "</div></div>";
+}
+
+/* ---------- 智能体 / 我的 ---------- */
+function renderAgents() {
+  $("agents-list").innerHTML =
+    '<div class="card"><div class="agent-hero"><div class="agent-avatar">G</div>' +
+    '<div class="row-main"><div class="agent-name">Genn AI <span class="badge">默认</span></div>' +
+    '<div class="agent-sub">通用人工智能助手 · 可在本机或云端运行</div></div></div>' +
+    '<div class="agent-desc">准确、简洁、友好；不确定时说明不确定，而不是猜测。默认跟随应用语言回复，必要时使用 Markdown。</div>' +
+    '<div class="chips" style="margin-top:12px"><span class="cap">本地 / 云端</span><span class="cap">通用问答</span><span class="cap">资料分析</span><span class="cap">工具调用</span></div>' +
+    '<div class="btn-row"><button class="btn" data-action="open-models">模型与线路</button><button class="btn" data-action="open-settings">路由策略</button></div></div>' +
+    '<div class="card empty-card"><svg class="ico"><use href="#i-person"/></svg><b>还没有自定义智能体</b>' +
+    "<p>创建智能体，为不同任务设置专属指令。</p>" +
+    '<button class="btn primary" data-action="agent-new" style="width:100%;max-width:220px">新建智能体</button></div>' +
+    '<div class="privacy-note"><svg class="ico"><use href="#i-shield"/></svg><span>智能体的人设只影响提示词；路由与隐私策略仍由「竞赛功能」统一决定。</span></div>';
+}
+
+function renderMe() {
+  $("me-list").innerHTML =
+    '<div class="card"><div class="profile"><div class="profile-avatar">G</div><div class="row-main">' +
+    '<div class="profile-name">Genn AI 竞赛版</div><div class="profile-sub">0.11.3-challenge-cup.1 · com.luma.local.competition</div>' +
+    '<div class="profile-chips"><span>端侧隐私优先</span><span>端云协同</span><span>多模型</span></div></div></div></div>' +
+    '<div class="card" style="padding:2px 16px;margin-top:12px">' +
+    '<button class="me-row" data-action="open-models"><div class="me-ico"><svg class="ico"><use href="#i-cpu"/></svg></div>' +
+    '<div class="row-main"><div class="me-title">模型与 API</div><div class="me-sub">导入、切换或卸载本地模型；配置云端 API</div></div>' +
+    '<svg class="ico" style="width:13px;height:13px;color:var(--text3)"><use href="#i-chevron"/></svg></button>' +
+    '<button class="me-row" data-action="open-settings"><div class="me-ico"><svg class="ico"><use href="#i-shield"/></svg></div>' +
+    '<div class="row-main"><div class="me-title">竞赛功能</div><div class="me-sub">端云协同路由、隐私策略、智能体与实验</div></div>' +
+    '<svg class="ico" style="width:13px;height:13px;color:var(--text3)"><use href="#i-chevron"/></svg></button>' +
+    '<div class="me-row"><div class="me-ico"><svg class="ico"><use href="#i-' + (S.theme === "dark" ? "moon" : "sun") + '"/></svg></div>' +
+    '<div class="row-main"><div class="me-title">主题与取色</div><div class="me-sub">跟随设计系统的浅色 / 深色两档</div></div>' +
+    '<div class="theme-seg"><button class="' + (S.theme === "light" ? "on" : "") + '" data-action="set-theme" data-value="light">浅色</button>' +
+    '<button class="' + (S.theme === "dark" ? "on" : "") + '" data-action="set-theme" data-value="dark">深色</button></div></div>' +
+    '<button class="me-row" data-action="language"><div class="me-ico"><svg class="ico"><use href="#i-globe"/></svg></div>' +
+    '<div class="row-main"><div class="me-title">语言</div><div class="me-sub">跟随应用语言设置</div></div>' +
+    '<span class="me-value">简体中文</span></button></div>' +
+    '<div class="card about-card" style="margin-top:12px">' +
+    '<div class="row" style="align-items:flex-start"><svg class="ico sm" style="color:var(--text3);margin-top:1px"><use href="#i-lock"/></svg>' +
+    '<div class="row-main"><div class="me-title" style="font-size:13px">隐私</div>' +
+    '<div class="me-sub" style="line-height:18px">不收集、不上传任何数据；开启云端后，聊天内容会发送给你配置的服务商。</div></div></div>' +
+    '<div class="divider"></div><div class="me-sub">原型说明：本文件不联网，页面中的回复、路由指标与加载耗时全部为内置模拟；不包含任何真实 API Key。</div></div>' +
+    '<div class="list-label" style="text-align:center;margin-top:14px">Genn AI 竞赛版 · HTML 交互原型</div>';
+}
+/* ---------- 导航与浮层 ---------- */
+function updateDocks() {
+  document.querySelectorAll(".dock-item").forEach((b) => b.classList.toggle("active", b.dataset.value === S.tab));
+}
+
+function navigate(name, opts) {
+  opts = opts || {};
+  if (name === S.screen && !opts.force) return;
+  const prev = $("scr-" + S.screen);
+  const next = $("scr-" + name);
+  if (!next) return;
+  if (prev) prev.classList.remove("active", "back");
+  next.classList.add("active");
+  next.classList.toggle("back", !!opts.back);
+  S.screen = name;
+  if (opts.push) S.stack.push(name);
+  if (name === "home" || name === "agents" || name === "me") S.tab = name;
+  updateDocks();
+  updateStatus();
+  if (name === "chat") renderChat();
+  if (name === "models") renderModels();
+  if (name === "settings") renderSettings();
+  if (name === "agents") renderAgents();
+  if (name === "me") renderMe();
+  if (name === "home") renderHome();
+}
+
+function goBack() {
+  if (S.stack.length > 1) {
+    S.stack.pop();
+    const target = S.stack[S.stack.length - 1];
+    navigate(target, { back: true });
+  } else {
+    navigate("home", { back: true });
+  }
+}
+
+function openSheet(html) {
+  $("sheet").innerHTML = '<div class="sheet-handle"></div>' + html;
+  $("sheet-layer").classList.add("open");
+}
+function closeSheet() {
+  $("sheet-layer").classList.remove("open");
+}
+function openDialog(html) {
+  $("dialog-layer").innerHTML = '<div class="dlg-scrim" data-action="close-dialog"></div><div class="dialog">' + html + "</div>";
+  $("dialog-layer").classList.add("open");
+}
+function closeDialog() {
+  $("dialog-layer").classList.remove("open");
+  $("dialog-layer").innerHTML = "";
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+function createConvo() {
+  const c = { id: "c" + Date.now(), title: "新对话", time: "刚刚", messages: [] };
+  S.convos.unshift(c);
+  S.activeConvo = c.id;
+  return c;
+}
+
+function openConvo(id) {
+  S.activeConvo = id;
+  S.draft = "";
+  $("chat-input").value = "";
+  autoGrow();
+  if (S.screen !== "chat") S.stack.push("chat");
+  navigate("chat");
+  setTimeout(() => { $("chat-input").focus(); }, 260);
+}
+
+/* ---------- 发送与流式模拟 ---------- */
+function replyFor(text, d, scan, keys) {
+  if (scan.hasSensitive) {
+    const kinds = Array.from(new Set(scan.matches.map((m) => m.kind))).join("、");
+    if (d.target === "LOCAL") {
+      return "我只在本机处理了这段内容，" + kinds + " 没有离开设备。\n\n签名可以这样排：\n- 第一行：姓名 · 职位\n- 第二行：" +
+        scan.matches.map((m) => m.value).join(" · ") + "\n- 第三行：公司 / 部门\n\n需要我按更正式的语气再写一版吗？";
+    }
+    return "已按脱敏策略收到你的信息（云端看到的是 " + keys.join("、") + "）。\n\n签名可以这样写：\n- 第一行：姓名 · 职位\n- 第二行：" +
+      keys.join(" · ") + "\n- 第三行：公司 / 部门\n\n需要我再写一版更正式的商务语气吗？";
+  }
+  if (/递归/.test(text)) return TEXT.recursive;
+  if (/总结|文档/.test(text)) return TEXT.summary;
+  if (d.target === "CLOUD") return TEXT.cloud;
+  if (/排查|函数|代码|报错|调试/.test(text)) return TEXT.debug;
+  return TEXT.local;
+}
+
+function sendOrStop() {
+  if (S.isGenerating) { stopGeneration(); return; }
+  const input = $("chat-input");
+  const text = input.value.trim();
+  if (!text) return;
+  if (!(S.cloudEnabled || localReady())) {
+    toast("模型未就绪，请先选择或加载模型");
+    navigate("models", { push: true });
+    return;
+  }
+  const decision = decide(text);
+  if (decision.target === "BLOCKED") {
+    const labels = decision.reasons.map((r) => ROUTE_REASON[r]).join("；");
+    const convo = currentConvo() || createConvo();
+    convo.messages.push({ id: nextId(), role: "system", text: "已停止生成。路由原因：" + labels, time: nowTime() });
+    S.draft = ""; input.value = ""; autoGrow();
+    renderChat(); renderHome();
+    toast("已停止生成：路由不可用");
+    return;
+  }
+  if (decision.needsUserApproval) {
+    S.pendingSend = { text, decision, scan: decision.scan };
+    openApproval();
+    return;
+  }
+  proceedSend(text, decision, decision.scan, null);
+}
+
+function openApproval() {
+  const p = S.pendingSend;
+  if (!p) return;
+  const red = redactText(p.text, p.scan);
+  const kinds = Array.from(new Set(p.scan.matches.map((m) => m.kind))).join("、");
+  openDialog("<h3>允许本次上传到云端？</h3><p>当前消息及对话上下文包含 " + p.scan.matches.length +
+    " 处敏感信息（" + kinds + "）。只有允许后才会按脱敏策略发送；拒绝则不会生成回复。</p>" +
+    '<div class="dlg-label">脱敏后预览</div><div class="dlg-preview">' + esc(red.text) + "</div>" +
+    '<div class="dlg-actions"><button class="dlg-btn" data-action="dialog-cancel">取消</button>' +
+    '<button class="dlg-btn primary" data-action="dialog-allow">允许本次</button></div>');
+}
+
+function proceedSend(text, decision, scan, redacted) {
+  const convo = currentConvo() || createConvo();
+  if (convo.title === "新对话") convo.title = text.slice(0, 12);
+  convo.time = "刚刚";
+  convo.messages.push({ id: nextId(), role: "user", text: text, time: nowTime() });
+  const am = { id: nextId(), role: "assistant", text: "", time: nowTime(), streaming: true, meta: null };
+  convo.messages.push(am);
+  S.draft = "";
+  $("chat-input").value = "";
+  autoGrow();
+  S.isGenerating = true;
+  S.streamMsg = am;
+  renderChat();
+  renderHome();
+  updateComposer();
+
+  let eff = decision;
+  let delay = 340;
+  if (decision.target === "CLOUD" && S.simulateCloudFail && S.fallback && localReady()) {
+    eff = Object.assign({}, decision, { target: "LOCAL", reasons: ["CLOUD_TIMEOUT_FALLBACK"] });
+    S.simulateCloudFail = false;
+    delay = 1000;
+    setTimeout(() => toast("云端请求超时（模拟）· 已自动回退本地"), 420);
+  }
+  const keys = redacted ? Array.from(redacted.placeholders.keys()) : [];
+  let raw = replyFor(text, eff, scan, keys);
+  if (redacted && eff.target === "CLOUD") raw = restoreText(raw, redacted.placeholders);
+  setTimeout(() => startStream(am, raw, eff, scan, keys), delay);
+}
+
+function startStream(am, raw, eff, scan, keys) {
+  if (!am || S.streamMsg !== am) return;
+  let i = 0;
+  let finished = false;
+  S.streamTimer = setInterval(() => {
+    if (finished) return;
+    i = Math.min(raw.length, i + 2);
+    am.text = raw.slice(0, i);
+    const el = document.querySelector('[data-mid="' + am.id + '"] .bubble');
+    if (el) el.innerHTML = md(am.text);
+    const sc = $("chat-scroll");
+    if (sc) sc.scrollTop = sc.scrollHeight;
+    if (i >= raw.length) {
+      finished = true;
+      clearInterval(S.streamTimer);
+      S.streamTimer = null;
+      am.streaming = false;
+      S.isGenerating = false;
+      S.streamMsg = null;
+      am.meta = {
+        target: eff.target,
+        model: eff.target === "CLOUD" ? S.cloudProvider + " · " + S.cloudModel : MODELS[S.selectedModel].name,
+        reason: ROUTE_REASON[eff.reasons[0]] || "",
+        latency: eff.target === "CLOUD" ? "0.8 s" : "1.4 s",
+        redacted: eff.target === "CLOUD" && scan && scan.hasSensitive ? scan.matches.length : 0,
+        placeholders: keys,
+        crew: eff.target === "CLOUD" && S.crew
+      };
+      S.tokens.total += Math.round((raw.length + am.id.length) * 1.4);
+      S.tokens.output += Math.round(raw.length * 1.2);
+      S.tokens.turns += 1;
+      renderChat();
+      renderHome();
+    }
+  }, 22);
+}
+
+function stopGeneration() {
+  if (!S.isGenerating) return;
+  clearInterval(S.streamTimer);
+  S.streamTimer = null;
+  const am = S.streamMsg;
+  if (am) {
+    am.streaming = false;
+    if (!am.text) am.text = "（已停止）";
+    am.meta = {
+      target: S.runtime.status === "ready" ? "LOCAL" : "CLOUD",
+      model: S.runtime.status === "ready" ? MODELS[S.selectedModel].name : S.cloudProvider + " · " + S.cloudModel,
+      reason: "用户停止生成",
+      latency: "—",
+      redacted: 0,
+      placeholders: [],
+      crew: false
+    };
+  }
+  S.isGenerating = false;
+  S.streamMsg = null;
+  renderChat();
+  toast("已停止生成（原型）");
+}
+
+/* ---------- 模型操作 ---------- */
+let loadTimer = null;
+function selectModel(id) {
+  if (!MODELS[id]) return;
+  if (id === S.selectedModel && S.runtime.status === "ready") { toast("该模型已在使用中"); return; }
+  S.selectedModel = id;
+  S.runtime = { status: "loading", modelId: id, loadMs: MODELS[id].loadMs };
+  renderModels(); updateStatus(); updateRouteBar(); updateComposer();
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => {
+    if (S.selectedModel !== id) return;
+    S.runtime = { status: "ready", modelId: id, loadMs: MODELS[id].loadMs };
+    renderModels(); updateStatus(); updateRouteBar(); updateComposer();
+    toast("已加载 " + MODELS[id].name + "（模拟）");
+  }, 1050);
+}
+
+function unloadModel() {
+  clearTimeout(loadTimer);
+  S.runtime = { status: "noModel", modelId: null, loadMs: 0 };
+  renderModels(); updateStatus(); updateRouteBar(); updateComposer();
+  toast("已卸载模型 · 模拟释放内存");
+}
+
+function reloadModel() {
+  const id = S.selectedModel;
+  S.runtime = { status: "loading", modelId: id, loadMs: MODELS[id].loadMs };
+  renderModels(); updateStatus(); updateRouteBar(); updateComposer();
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => {
+    S.runtime = { status: "ready", modelId: id, loadMs: MODELS[id].loadMs };
+    renderModels(); updateStatus(); updateRouteBar(); updateComposer();
+    toast("已重新加载 " + MODELS[id].name + "（模拟）");
+  }, 1000);
+}
+
+/* ---------- 输入 ---------- */
+function autoGrow() {
+  const t = $("chat-input");
+  t.style.height = "auto";
+  t.style.height = Math.min(120, t.scrollHeight) + "px";
+}
+
+function fillInput(text) {
+  const t = $("chat-input");
+  t.value = text;
+  S.draft = text;
+  autoGrow();
+  updateRouteBar();
+  updateComposer();
+  t.focus();
+}
+/* ---------- 浮层内容 ---------- */
+function composeSheet() {
+  openSheet('<h3>新建对话</h3><p class="sheet-sub">选择智能体后开始新的会话。</p>' +
+    '<div class="chiprow"><button class="chipbtn on">Genn AI</button></div>' +
+    '<button class="sheet-action" data-action="new-chat-confirm">开始对话</button>' +
+    '<button class="sheet-action ghost" data-action="close-sheet">取消</button>');
+}
+
+function plusSheet() {
+  openSheet('<h3>工具</h3><p class="sheet-sub">原型只保留与端云协同相关的入口。</p>' +
+    '<button class="sheet-item disabled"><svg class="ico"><use href="#i-doc"/></svg>照片 · 仅在本机处理<span style="margin-left:auto;font-size:10.5px;color:var(--text3)">原型未实现</span></button>' +
+    '<div class="sheet-group">演示场景<span class="demo-tag">原型</span></div>' +
+    '<button class="sheet-item" data-action="demo-sensitive"><svg class="ico"><use href="#i-shield"/></svg>含手机号的请求<span style="margin-left:auto;font-size:10.5px;color:var(--text3)">触发隐私授权</span></button>' +
+    '<button class="sheet-item" data-action="demo-complex"><svg class="ico"><use href="#i-globe"/></svg>复杂任务<span style="margin-left:auto;font-size:10.5px;color:var(--text3)">走云端</span></button>' +
+    '<button class="sheet-item" data-action="demo-offline"><svg class="ico"><use href="#i-cpu"/></svg>断网后发送<span style="margin-left:auto;font-size:10.5px;color:var(--text3)">走本地</span></button>' +
+    '<div class="sheet-group">页面</div>' +
+    '<button class="sheet-item" data-action="open-models"><svg class="ico"><use href="#i-cpu"/></svg>模型管理<svg class="ico chev"><use href="#i-chevron"/></svg></button>' +
+    '<button class="sheet-item" data-action="open-settings"><svg class="ico"><use href="#i-sliders"/></svg>路由与隐私<svg class="ico chev"><use href="#i-chevron"/></svg></button>');
+}
+
+function moreSheet() {
+  openSheet('<h3>会话</h3><p class="sheet-sub">Genn AI · 端云协同</p>' +
+    '<button class="sheet-item" data-action="open-models"><svg class="ico"><use href="#i-cpu"/></svg>模型管理<svg class="ico chev"><use href="#i-chevron"/></svg></button>' +
+    '<button class="sheet-item" data-action="open-settings"><svg class="ico"><use href="#i-shield"/></svg>路由与隐私<svg class="ico chev"><use href="#i-chevron"/></svg></button>' +
+    '<button class="sheet-item" data-action="clear-chat"><svg class="ico"><use href="#i-trash"/></svg>清空当前对话</button>' +
+    '<button class="sheet-item" data-action="close-sheet"><svg class="ico"><use href="#i-x"/></svg>取消</button>');
+}
+
+function titleSheet() {
+  openSheet('<div class="agent-hero"><div class="agent-avatar" style="width:44px;height:44px;border-radius:13px;font-size:18px">G</div>' +
+    '<div class="row-main"><div class="agent-name">Genn AI <span class="badge">默认</span></div>' +
+    '<div class="agent-sub">通用人工智能助手 · 本地 / 云端</div></div></div>' +
+    '<p class="sheet-note">准确、简洁、友好；不确定时说明不确定。回复语言跟随应用语言。</p>' +
+    '<button class="sheet-action" data-action="open-models">模型与线路</button>' +
+    '<button class="sheet-action ghost" data-action="open-settings">路由策略</button>' +
+    '<button class="sheet-action ghost" data-action="close-sheet">关闭</button>');
+}
+
+/* ---------- 事件 ---------- */
+document.addEventListener("click", (e) => {
+  const target = e.target.closest("[data-action]");
+  if (!target) return;
+  const action = target.dataset.action;
+  const value = target.dataset.value;
+  const key = target.dataset.key;
+
+  switch (action) {
+    case "back": goBack(); break;
+    case "tab":
+      S.tab = value; S.stack = [value];
+      navigate(value);
+      break;
+    case "compose": composeSheet(); break;
+    case "new-chat-confirm":
+      closeSheet(); createConvo();
+      S.draft = ""; $("chat-input").value = ""; autoGrow();
+      if (S.screen !== "chat") S.stack.push("chat");
+      navigate("chat");
+      setTimeout(() => $("chat-input").focus(), 260);
+      break;
+    case "open-convo": openConvo(value); break;
+    case "open-models":
+      closeSheet(); closeDialog();
+      if (S.screen !== "models") navigate("models", { push: true });
+      break;
+    case "open-settings":
+      closeSheet(); closeDialog();
+      if (S.screen !== "settings") navigate("settings", { push: true });
+      break;
+    case "clear-search":
+      $("home-search").value = "";
+      renderHome();
+      break;
+    case "chat-title": titleSheet(); break;
+    case "chat-more": moreSheet(); break;
+    case "plus": plusSheet(); break;
+    case "call": toast("原型未包含语音通话"); break;
+    case "suggest": fillInput(value); break;
+    case "send": sendOrStop(); break;
+    case "close-sheet": closeSheet(); break;
+    case "close-dialog": S.pendingSend = null; closeDialog(); break;
+    case "dialog-cancel":
+      S.pendingSend = null; closeDialog();
+      toast("已取消本次上传，未生成回复");
+      break;
+    case "dialog-allow": {
+      const p = S.pendingSend;
+      if (!p) { closeDialog(); break; }
+      const red = redactText(p.text, p.scan);
+      S.pendingSend = null;
+      closeDialog();
+      proceedSend(p.text, p.decision, p.scan, red);
+      break;
+    }
+    case "demo-sensitive":
+      closeSheet();
+      S.policy = "ASK";
+      fillInput("我的手机号是 13812345678，邮箱 lin@example.com。帮我查找一份正式的邮件签名模板，并分析一下哪种语气更适合商务沟通。");
+      toast("已切换为「每次询问」并填入示例；发送后会先弹出隐私授权");
+      break;
+    case "demo-complex":
+      closeSheet();
+      S.edge = true;
+      S.routeMode = "CLOUD_PREFERRED";
+      fillInput("帮我分析这段代码的算法复杂度，并给出优化方案。背景：一个每天处理 200 万条订单的对账服务，目前用双层循环逐条比对，耗时约 40 分钟。请详细对比两种实现，并查找可复用的数据结构。");
+      toast("已切换到「优先云端」并填入复杂任务；发送后走云端");
+      break;
+    case "demo-offline":
+      closeSheet();
+      S.network = "OFFLINE";
+      fillInput("帮我把这段话写得更简洁：本周完成了模型接入和路由联调。");
+      toast("已模拟断网；发送后走本地（可在竞赛功能的演示控制中恢复）");
+      break;
+    case "select-model": selectModel(value); break;
+    case "unload": unloadModel(); break;
+    case "reload": case "load-model": reloadModel(); break;
+    case "model-section":
+      S.modelSection = value;
+      renderModels();
+      break;
+    case "set-source":
+      S.downloadSource = value;
+      renderModels();
+      break;
+    case "download":
+      toast("原型不执行下载：" + MODELS[value].name);
+      break;
+    case "import": toast("原型不包含文件导入"); break;
+    case "model-settings":
+      toast("模型独立设置：真机中可调整提示词与采样参数（原型未实现）");
+      break;
+    case "model-delete":
+      toast("原型不移除内置模型；真机删除前会二次确认");
+      break;
+    case "refresh-memory":
+      if (S.screen === "models") renderModels();
+      toast("内存信息已刷新（模拟）");
+      break;
+    case "reset-tokens":
+      S.tokens = { total: 0, input: 0, output: 0, turns: 0 };
+      renderModels();
+      toast("本地 Token 用量已清零（模拟）");
+      break;
+    case "toggle": {
+      if (key === "offline") {
+        S.network = S.network === "OFFLINE" ? "GOOD" : "OFFLINE";
+        toast(S.network === "OFFLINE" ? "已模拟断网" : "网络已恢复");
+      } else if (key === "cloudFail") {
+        S.simulateCloudFail = !S.simulateCloudFail;
+        toast(S.simulateCloudFail ? "下一次云端请求将模拟失败" : "已取消模拟失败");
+      } else if (key === "cloud") {
+        S.cloudEnabled = !S.cloudEnabled;
+        toast(S.cloudEnabled ? "已启用云端 API（模拟配置）" : "已关闭云端 API，仅使用本地模型");
+      } else {
+        S[key] = !S[key];
+      }
+      if (S.screen === "settings") renderSettings();
+      if (S.screen === "models") renderModels();
+      updateStatus(); updateRouteBar(); updateComposer();
+      break;
+    }
+    case "set-mode":
+      S.routeMode = value;
+      S.edge = true;
+      renderSettings(); updateRouteBar(); updateComposer(); updateStatus();
+      break;
+    case "set-policy":
+      S.policy = value;
+      renderSettings(); updateRouteBar(); updateComposer(); updateStatus();
+      break;
+    case "export":
+      toast("原型演示：已模拟导出 genn-ai-metrics.csv");
+      break;
+    case "clear-exp":
+      openDialog('<h3>清空全部实验记录？</h3><p>只删除本机的指标文件，不影响聊天记录与模型。</p>' +
+        '<div class="dlg-actions"><button class="dlg-btn" data-action="close-dialog">取消</button>' +
+        '<button class="dlg-btn warn" data-action="confirm-clear-exp">清空</button></div>');
+      break;
+    case "confirm-clear-exp":
+      S.exp.records = 0;
+      closeDialog(); renderSettings();
+      toast("已清空实验记录（模拟）");
+      break;
+    case "clear-chat":
+      closeSheet();
+      openDialog('<h3>清空当前对话？</h3><p>当前对话的所有消息将被删除，且无法恢复。</p>' +
+        '<div class="dlg-actions"><button class="dlg-btn" data-action="close-dialog">取消</button>' +
+        '<button class="dlg-btn warn" data-action="confirm-clear-chat">清空</button></div>');
+      break;
+    case "confirm-clear-chat": {
+      const c = currentConvo();
+      if (c) { c.messages = []; c.title = "新对话"; c.time = "刚刚"; }
+      closeDialog();
+      renderChat(); renderHome();
+      toast("已清空当前对话（原型）");
+      break;
+    }
+    case "set-theme":
+      S.theme = value;
+      applyTheme();
+      renderMe();
+      break;
+    case "language": toast("原型仅提供简体中文界面"); break;
+    case "agent-new": toast("原型未包含智能体创建流程"); break;
+    default: break;
+  }
+});
+
+$("chat-input").addEventListener("input", (e) => {
+  S.draft = e.target.value;
+  autoGrow();
+  updateRouteBar();
+  updateComposer();
+});
+$("chat-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    sendOrStop();
+  }
+});
+$("home-search").addEventListener("input", renderHome);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if ($("dialog-layer").classList.contains("open")) {
+    S.pendingSend = null;
+    closeDialog();
+  } else if ($("sheet-layer").classList.contains("open")) {
+    closeSheet();
+  }
+});
+
+/* ---------- 启动 ---------- */
+function tickClock() {
+  const d = new Date();
+  $("clock").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function fit() {
+  const head = document.querySelector(".stage-head");
+  const foot = document.querySelector(".stage-foot");
+  const headH = head ? head.getBoundingClientRect().height : 0;
+  const footH = foot ? foot.getBoundingClientRect().height : 0;
+  const cs = getComputedStyle(document.body);
+  const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const gap = parseFloat(cs.rowGap || cs.gap) || 0;
+  const availH = window.innerHeight - headH - footH - pad - gap * 2 - 10;
+  const availW = window.innerWidth - 32;
+  const s = Math.min(1, availH / 856, availW / 390);
+  document.documentElement.style.setProperty("--s", Math.max(0.4, s).toFixed(3));
+}
+
+applyTheme();
+renderHome();
+renderAgents();
+renderMe();
+renderModels();
+renderSettings();
+updateDocks();
+updateStatus();
+updateComposer();
+updateRouteBar();
+tickClock();
+setInterval(tickClock, 20000);
+fit();
+window.addEventListener("resize", fit);
+</script>
+
+</body>
+</html>
